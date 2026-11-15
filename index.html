@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MuSig2 Visual Lab</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #0d1117;
+      color: #e6edf3;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-size: 14px;
+      min-height: 100vh;
+      padding: 24px 16px 48px;
+    }
+
+    /* ── Header ── */
+    header {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+    header h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      letter-spacing: .5px;
+    }
+    header p {
+      color: #8b949e;
+      margin-top: 6px;
+      font-size: .9rem;
+    }
+
+    /* ── Control rows ── */
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .row label {
+      color: #8b949e;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .row input[type="text"] {
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      color: #e6edf3;
+      padding: 6px 12px;
+      font-size: .9rem;
+      flex: 1;
+      min-width: 180px;
+      max-width: 400px;
+      outline: none;
+      transition: border-color .2s;
+    }
+    .row input[type="text"]:focus {
+      border-color: #388bfd;
+    }
+    .row .value {
+      font-family: 'Courier New', monospace;
+      color: #388bfd;
+      word-break: break-all;
+    }
+
+    /* ── Participant cards ── */
+    .cards-row {
+      display: flex;
+      gap: 14px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    .card {
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 10px;
+      padding: 16px;
+      flex: 1;
+      min-width: 180px;
+      transition: border-color .2s;
+    }
+    .card:hover { border-color: #388bfd44; }
+    .card-name {
+      font-weight: 700;
+      font-size: 1rem;
+      margin-bottom: 10px;
+      color: #e6edf3;
+    }
+    .card-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 5px;
+      gap: 6px;
+    }
+    .card-row .lbl {
+      color: #8b949e;
+      font-family: 'Courier New', monospace;
+      font-size: .78rem;
+      white-space: nowrap;
+    }
+    .card-row .val {
+      font-family: 'Courier New', monospace;
+      font-size: .78rem;
+      color: #58a6ff;
+      word-break: break-all;
+      text-align: right;
+    }
+
+    /* ── Buttons ── */
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+    button {
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: .85rem;
+      font-weight: 600;
+      padding: 8px 16px;
+      transition: opacity .15s, transform .1s;
+      white-space: nowrap;
+    }
+    button:disabled {
+      opacity: .35;
+      cursor: not-allowed;
+      transform: none !important;
+    }
+    button:not(:disabled):hover { opacity: .88; }
+    button:not(:disabled):active { transform: scale(.97); }
+
+    #btn-round1  { background: #238636; color: #fff; }
+    #btn-round2  { background: #1f6feb; color: #fff; }
+    #btn-agg     { background: #8957e5; color: #fff; }
+    #btn-verify  { background: #388bfd; color: #fff; }
+    #btn-attack  { background: #b08800; color: #fff; border: 1px solid #d29922; }
+    #btn-reset   { background: #21262d; color: #e6edf3; border: 1px solid #30363d; }
+
+    /* ── Signature display ── */
+    .sig-row {
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+      font-family: 'Courier New', monospace;
+      font-size: .82rem;
+      color: #8b949e;
+      word-break: break-all;
+    }
+    .sig-row span { color: #58a6ff; }
+    .sig-row .sig-label { color: #8b949e; margin-right: 6px; }
+
+    /* ── Status badge ── */
+    #statusBadge {
+      display: none;
+      text-align: center;
+      font-size: 1.3rem;
+      font-weight: 700;
+      padding: 14px;
+      border-radius: 10px;
+      margin-bottom: 18px;
+      border: 2px solid transparent;
+    }
+    #statusBadge.status-success {
+      background: #0f2a0f;
+      border-color: #238636;
+      color: #3fb950;
+    }
+    #statusBadge.status-error {
+      background: #2a0f0f;
+      border-color: #da3633;
+      color: #f85149;
+    }
+    #statusBadge.status-warning {
+      background: #2a200f;
+      border-color: #d29922;
+      color: #e3b341;
+    }
+
+    /* ── Log ── */
+    #log {
+      background: #010409;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      padding: 10px 14px;
+      max-height: 300px;
+      overflow-y: auto;
+      font-family: 'Courier New', monospace;
+      font-size: .78rem;
+      line-height: 1.6;
+    }
+    .log-info    { color: #8b949e; }
+    .log-success { color: #3fb950; }
+    .log-error   { color: #f85149; }
+    .log-warning { color: #e3b341; }
+
+    /* ── Misc ── */
+    .section-title {
+      color: #8b949e;
+      font-size: .75rem;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      margin-bottom: 8px;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>🔐 MuSig2 Visual Lab</h1>
+    <p>Interactive simulation of the MuSig2 multi-signature protocol · 4 participants · Educational purposes</p>
+  </header>
+
+  <!-- Message row -->
+  <div class="row">
+    <label for="msgInput">Message:</label>
+    <input id="msgInput" type="text" value="MuSig2 Demo" placeholder="Type a message…" />
+  </div>
+
+  <!-- Aggregated key row -->
+  <div class="row">
+    <label>Aggregated Key X̃:</label>
+    <span id="aggKey" class="value">—</span>
+  </div>
+
+  <!-- Participant cards -->
+  <p class="section-title">Participants</p>
+  <div class="cards-row" id="cardsRow">
+    <!-- cards injected by JS -->
+  </div>
+
+  <!-- Button row -->
+  <div class="btn-row">
+    <button id="btn-round1">Round 1: Generate Nonces</button>
+    <button id="btn-round2" disabled>Round 2: Partial Sign</button>
+    <button id="btn-agg"    disabled>Aggregate Signature</button>
+    <button id="btn-verify" disabled>Verify Signature</button>
+    <button id="btn-attack">⚠ Try Rogue Key Attack</button>
+    <button id="btn-reset">↺ Reset</button>
+  </div>
+
+  <!-- Signature display -->
+  <div class="sig-row">
+    <span class="sig-label">Final Signature:</span>
+    R = <span id="sigR">—</span>
+    &nbsp;&nbsp;
+    s = <span id="sigS">—</span>
+  </div>
+
+  <!-- Status badge -->
+  <div id="statusBadge"></div>
+
+  <!-- Step log -->
+  <p class="section-title">Step Log</p>
+  <div id="log"></div>
+
+  <script src="sim.js"></script>
+</body>
+</html>
