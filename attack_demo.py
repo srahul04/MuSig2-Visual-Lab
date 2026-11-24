@@ -25,13 +25,13 @@ print(SEP)
 print(f"{BOLD}  Rogue Key Attack Demo — MuSig2 vs Naive Aggregation{RESET}")
 print(SEP)
 print()
-print("  Two signers: Maximus (honest) and Rahul (malicious).")
+print("  Two signers: Max (honest) and Rahul (malicious).")
 print(f"  Group params: p={p}, g={g}, q={q}")
 print()
 
 # ── Setup: Maximus's honest keypair ─────────────────────────────────────────
 x1, X1 = keygen(seed="maximus")
-print(f"  Maximus  private key x1 = {x1},  public key X1 = {X1}")
+print(f"  Max  private key x1 = {x1},  public key X1 = {X1}")
 
 # Rahul's attack target: he wants the aggregate to equal T
 T = 1234
@@ -75,7 +75,7 @@ print()
 coeffs_musig, X_tilde = key_aggregation([X1, X2_rogue])
 a1, a2 = coeffs_musig
 
-print(f"  a1 (Maximus coefficient)  = {a1}")
+print(f"  a1 (Max coefficient)      = {a1}")
 print(f"  a2 (Rahul rogue coeff)    = {a2}")
 print(f"  X_tilde = {X1}^{a1} * {X2_rogue}^{a2} mod {p} = {X_tilde}")
 print(f"  T (Rahul's target)        = {T}")
@@ -112,7 +112,7 @@ print(f"  {'MuSig2 Aggregation':<30} {musig_eq:<29} {str(X_tilde):<12} {'YES' if
 print(SEP)
 print()
 print(f"  Target T = {T}")
-print(f"  Maximus X1 = {X1}")
+print(f"  Max X1 = {X1}")
 print(f"  Rahul X2_rogue = {X2_rogue}")
 print()
 print(f"{GREEN}{BOLD}  ✓ Rogue key attack demo complete.{RESET}")

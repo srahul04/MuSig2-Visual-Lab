@@ -10,7 +10,7 @@
 
 - **Title:** MuSig2 Visual Lab: Interactive Multi-Signature Protocol Simulation
 - **Subtitle:** Understanding MuSig2 through clickable, visual cryptography
-- Participants: Maximus · Lucie Chase · Alicia · Rahul
+- Participants: Max · Lucie · Alicia · Rahul
 - **Credits:**
   - MuSig2 paper by Nick, Ruffing & Seurin (2021) — ePrint 2020/1261
   - Standardised as **BIP 327** (Bitcoin Improvement Proposal)
@@ -50,10 +50,10 @@
 
 - **Problem:** Naive key aggregation is completely broken
 - **Setup — two signers:**
-  - Maximus (honest): has private key x₁, public key X₁ = g^x₁ mod p
+  - Max (honest): has private key x₁, public key X₁ = g^x₁ mod p
   - Rahul (attacker): wants to control the aggregate key solo
 - **Rogue Key Attack — step by step:**
-  1. Maximus publishes X₁
+  1. Max publishes X₁
   2. Rahul picks a target key T (for which Rahul knows the private key t)
   3. Rahul computes: **X₂ = T · X₁⁻¹ mod p**  (this is Rahul's "public key")
   4. Rahul announces X₂ as his legitimate public key
@@ -61,7 +61,7 @@
   - X_agg = X₁ · X₂ = X₁ · (T · X₁⁻¹) = **T**
 - **Result:** Rahul controls the entire aggregate key!
   - Rahul can sign *any message* for "both of them" using only t
-  - Maximus never approves a single transaction — he's locked out of his own vault
+  - Max never approves a single transaction — he's locked out of his own vault
 
 > **Speaker Notes:** This is pure algebra — there's no fancy cryptography here. Draw it on the board: X₁ · (T / X₁) = T. The cancellation is trivial. The scary part is that this attack requires *no computation* beyond a single modular inverse. Any first-year algebra student can execute it. Proof-of-possession (each party proves they know their private key via a ZKP) can help in some settings, but it doesn't fully solve the problem without binding the aggregate to the full set of keys. That's exactly what MuSig2 does.
 
@@ -185,7 +185,7 @@ g^s = g^(Σ sᵢ)
 
 - **Steps shown in MuSig2 Visual Lab:**
 
-  1. **Page loads** → 4 participant cards appear: Maximus, Lucie Chase, Alicia, Rahul
+  1. **Page loads** → 4 participant cards appear: Max, Lucie, Alicia, Rahul
      - Each card shows public key Xᵢ = g^xᵢ mod p derived deterministically
   2. **Round 1 — Generate Nonces** → Nonce commitments (R₁ᵢ, R₂ᵢ) appear on each card
   3. **Round 2 — Sign** → Binding coefficient b computed; each card shows sᵢ
@@ -245,14 +245,14 @@ MuSig2 fixes this by multiplying each public key by a **binding coefficient** a�
 
 ## Q2: What is the Rogue Key Attack? Simple example?
 
-**A:** Imagine Maximus and Rahul want to co-sign a Bitcoin transaction. The naive rule is: aggregate key = X₁ · X₂ mod p.
+**A:** Imagine Max and Rahul want to co-sign a Bitcoin transaction. The naive rule is: aggregate key = X₁ · X₂ mod p.
 
-- Maximus publishes his public key: **X₁ = g^x₁**
+- Max publishes his public key: **X₁ = g^x₁**
 - Rahul picks a target key T (for which Rahul secretly knows t, so T = g^t)
 - Rahul announces as his public key: **X₂ = T · X₁⁻¹ mod p**
 - Naive aggregate: X₁ · X₂ = X₁ · T · X₁⁻¹ = **T**
 
-The "shared" key is now T — which Rahul knows entirely! Rahul can sign *any transaction* as "both signers" using only t. Maximus has been completely locked out of his own funds.
+The "shared" key is now T — which Rahul knows entirely! Rahul can sign *any transaction* as "both signers" using only t. Max has been completely locked out of his own funds.
 
 **MuSig2's fix:** The binding coefficient a₂ = H(L, X₂) depends on L = H(X₁ ‖ X₂). To compute X₂ for the attack, Rahul needs a₂ — but a₂ depends on X₂ — which depends on a₂. The circular dependency makes it impossible to solve.
 

@@ -10,8 +10,8 @@ const p = 10007n, g = 5n, q = 5003n;
 
 /* ── Signer definitions ── */
 const SIGNER_DEFS = [
-  { name: 'Maximus',     seed: 'maximus-seed' },
-  { name: 'Lucie Chase', seed: 'lucie-seed'   },
+  { name: 'Max',   seed: 'maximus-seed' },
+  { name: 'Lucie', seed: 'lucie-seed'  },
   { name: 'Alicia',      seed: 'alicia-seed'  },
   { name: 'Rahul',       seed: 'rahul-seed'   },
 ];
@@ -283,9 +283,9 @@ async function rogueKeyAttack() {
   const T = modpow(g, 42n, p);
   log(`  Target key T = g^42 = ${T.toString(16).toUpperCase()}`, 'warning');
 
-  // Maximus's public key
+  // Max's public key
   const X1 = STATE.signers[0].X;
-  log(`  Maximus X1 = ${X1.toString(16).toUpperCase()}`, 'warning');
+  log(`  Max X1 = ${X1.toString(16).toUpperCase()}`, 'warning');
 
   // Attacker crafts a rogue key: X2_rogue = T * X1^{-1} mod p
   // So that naive aggregate X1 * X2_rogue = T

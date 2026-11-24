@@ -264,8 +264,8 @@ if __name__ == "__main__":
     print()
 
     # ── Signers ──────────────────────────────────────────────────────────────
-    signer_names = ["Maximus", "Lucie", "Alicia", "Rahul"]
-    signer_seeds = [n.lower() for n in signer_names]
+    signer_names = ["Max", "Lucie", "Alicia", "Rahul"]
+    signer_seeds = ["maximus", "lucie", "alicia", "rahul"]
     message      = "MuSig2 Demo"
 
     print("STEP 1 — KEY GENERATION")

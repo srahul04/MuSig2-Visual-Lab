@@ -5,7 +5,7 @@
 ![BIP 327](https://img.shields.io/badge/Standard-BIP%20327-orange)
 ![Educational](https://img.shields.io/badge/Purpose-Educational-purple)
 
-An interactive, browser-based simulation of the **MuSig2** multi-signature protocol. Watch four participants (Maximus, Lucie Chase, Alicia, and Rahul) jointly produce a single Schnorr signature — step by step, with every intermediate value displayed.
+An interactive, browser-based simulation of the **MuSig2** multi-signature protocol. Watch four participants (Max, Lucie, Alicia, and Rahul) jointly produce a single Schnorr signature — step by step, with every intermediate value displayed.
 
 > ⚠️ **This is a teaching tool.** It uses a tiny prime group (p=10007) for readability. Never use this code for real cryptography.
 
@@ -15,8 +15,7 @@ An interactive, browser-based simulation of the **MuSig2** multi-signature proto
 
 | Step | Description |
 |------|-------------|
-| **1. Initial State** | Four participant cards rendered on load. Each card shows the signer's name, their deterministic private key scalar xᵢ, and their public key Xᵢ = gˣⁱ mod p. The aggregate key X̃ is computed and displayed in the header panel. |
-| **2. Round 1 — Nonces** | After clicking **Generate Nonces**, each card reveals two nonce commitments: R₁ᵢ and R₂ᵢ. Aggregate columns R₁_agg and R₂_agg appear in the protocol status panel. |
+| **1. Initial State** | Four participant cards rendered on load. Each card shows the signer's name, their deterministic private key scalar xᵢ, and their public key Xᵢ = gˣⁱ mod p. The aggregate key X̃ is computed and displayed in the header panel. || **2. Round 1 — Nonces** | After clicking **Generate Nonces**, each card reveals two nonce commitments: R₁ᵢ and R₂ᵢ. Aggregate columns R₁_agg and R₂_agg appear in the protocol status panel. |
 | **3. Round 2 — Partial Signatures** | After clicking **Sign**, the nonce-binding coefficient b = H(R₁_agg, R₂_agg, X̃, m) is shown. Each card displays the computed partial signature sᵢ. |
 | **4. Aggregation** | The final nonce R = R₁_agg · R₂_agg^b and aggregate scalar s = Σ sᵢ are displayed prominently in the output panel. |
 | **5. Verification — Valid** | Clicking **Verify** shows ✅ **SIGNATURE VALID** in a green badge. The check g^s ≡ R · X̃^e mod p passes. |
