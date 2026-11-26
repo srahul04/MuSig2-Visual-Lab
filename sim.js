@@ -1,51 +1,48 @@
 /* ==========================================================
    MuSig2 Visual Lab — sim.js
-   Vanilla JS + BigInt arithmetic. No external dependencies.
+   Vanilla JS + BigInt arithmetic.  No external dependencies.
+   Fully self-contained: runs directly from index.html in any
+   modern browser that supports crypto.subtle + BigInt.
    ========================================================== */
 
 'use strict';
 
-/* ── Group parameters ── */
+/* ── Group parameters (toy prime group for pedagogy) ── */
 const p = 10007n, g = 5n, q = 5003n;
 
-/* ── Signer definitions ── */
+/* ── Signer roster — order matches the 4 cards in HTML ── */
 const SIGNER_DEFS = [
-  { name: 'Max',   seed: 'maximus-seed' },
-  { name: 'Lucie', seed: 'lucie-seed'  },
-  { name: 'Alicia',      seed: 'alicia-seed'  },
-  { name: 'Rahul',       seed: 'rahul-seed'   },
+  { name: 'Max',    seed: 'maximus-seed' },
+  { name: 'Lucie',  seed: 'lucie-seed'   },
+  { name: 'Alicia', seed: 'alicia-seed'  },
+  { name: 'Rahul',  seed: 'rahul-seed'   },
 ];
 
-/* ─────────────────────────────────────────────
+/* ═══════════════════════════════════════════════════════════
    MATH HELPERS
-   ───────────────────────────────────────────── */
+   ═══════════════════════════════════════════════════════════ */
 
-/** Fast binary exponentiation: base^exp mod mod (BigInt). */
-function modpow(base, exp, mod) {
-  if (mod === 1n) return 0n;
-  // Handle negative exponent via modular inverse
-  if (exp < 0n) {
-    return modpow(modinv(base, mod), -exp, mod);
-  }
+/** Fast binary exponentiation: base^exp mod m (BigInt). */
+function modpow(base, exp, m) {
+  if (m === 1n) return 0n;
+  if (exp < 0n) return modpow(modinv(base, m), -exp, m);
   let result = 1n;
-  base = ((base % mod) + mod) % mod;
+  base = ((base % m) + m) % m;
   while (exp > 0n) {
-    if (exp & 1n) result = result * base % mod;
+    if (exp & 1n) result = result * base % m;
     exp >>= 1n;
-    base = base * base % mod;
+    base = base * base % m;
   }
   return result;
 }
 
-/** Modular inverse using Fermat's little theorem (mod must be prime). */
-function modinv(a, mod) {
-  return modpow(a, mod - 2n, mod);
-}
+/** Modular inverse via Fermat's little theorem (m must be prime). */
+function modinv(a, m) { return modpow(a, m - 2n, m); }
 
 /**
  * SHA-256 hash of all arguments joined by "|".
- * Returns first 8 bytes as big-endian BigInt, reduced mod q.
- * Never returns 0n (returns 1n instead).
+ * Returns 8-byte big-endian BigInt reduced mod q.
+ * Never returns 0 (falls back to 1).
  */
 async function H(...args) {
   const str = args.map(String).join('|');
@@ -53,43 +50,24 @@ async function H(...args) {
   const hashBuf = await crypto.subtle.digest('SHA-256', encoded);
   const bytes = new Uint8Array(hashBuf).slice(0, 8);
   let val = 0n;
-  for (const b of bytes) {
-    val = (val << 8n) | BigInt(b);
-  }
+  for (const b of bytes) val = (val << 8n) | BigInt(b);
   val = val % q;
   return val === 0n ? 1n : val;
 }
 
-/* ─────────────────────────────────────────────
-   APPLICATION STATE
-   ───────────────────────────────────────────── */
-
-const STATE = {
-  phase: 'INIT',
-  message: 'MuSig2 Demo',
-  signers: [],
-  coefficients: [],
-  X_tilde: null,
-  R1_agg: null,
-  R2_agg: null,
-  b: null,
-  R: null,
-  signature: null,
-};
-
-/* ─────────────────────────────────────────────
-   KEY AGGREGATION (reusable)
-   ───────────────────────────────────────────── */
+/* ═══════════════════════════════════════════════════════════
+   KEY AGGREGATION
+   ═══════════════════════════════════════════════════════════ */
 
 /**
- * Given an array of public key BigInts, computes MuSig2 key aggregation.
- * Returns { L_str, coefficients, X_tilde }.
+ * MuSig2 key aggregation with coefficient binding.
+ * L = H(sorted pubkeys)
+ * aᵢ = H(L, Xᵢ)   (binding coefficient per signer)
+ * X̃  = ∏ Xᵢ^aᵢ mod p
  */
 async function keyAggregation(pubkeys) {
-  // Sort pubkeys lexicographically by their string representation for determinism
   const sorted = [...pubkeys].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   const L_str = sorted.map(String).join('|');
-  const L_hash = await H(L_str);  // single hash representing the key list
 
   const coefficients = [];
   for (const X_i of pubkeys) {
@@ -106,357 +84,572 @@ async function keyAggregation(pubkeys) {
   return { L_str, coefficients, X_tilde };
 }
 
-/* ─────────────────────────────────────────────
-   INITIALISATION
-   ───────────────────────────────────────────── */
+/* ═══════════════════════════════════════════════════════════
+   APPLICATION STATE
+   ═══════════════════════════════════════════════════════════ */
+
+const STATE = {
+  phase:        'INIT',      // INIT | ROUND1 | ROUND2 | AGGREGATED | VERIFIED
+  message:      'MuSig2 Demo',
+  signers:      [],          // [{name, x, X, r1, R1, r2, R2, s}, ...]
+  coefficients: [],          // [a0, a1, a2, a3]
+  X_tilde:      null,
+  R1_agg:       null,
+  R2_agg:       null,
+  b:            null,
+  R:            null,
+  signature:    null,        // {R, s}
+};
+
+/* ── Progress bar: phase → completion % ── */
+const PHASE_PCT = { INIT: 0, ROUND1: 25, ROUND2: 50, AGGREGATED: 75, VERIFIED: 100 };
+
+/* ═══════════════════════════════════════════════════════════
+   UI HELPERS
+   ═══════════════════════════════════════════════════════════ */
+
+/** Format BigInt as hex string with 0x prefix, truncated if >6 hex digits. */
+function fmt(val) {
+  if (val === null || val === undefined) return '—';
+  const hex = val.toString(16).toUpperCase();
+  return '0x' + (hex.length > 6 ? hex.slice(0, 6) + '…' : hex.padStart(4, '0'));
+}
+
+/** Append a line to the activity log. Pass '' for a blank spacer line. */
+function log(msg, type = 'info') {
+  const container = document.getElementById('log');
+  if (!container) return;
+  if (!msg) { container.appendChild(document.createElement('br')); return; }
+  const now = new Date();
+  const ts = [now.getHours(), now.getMinutes(), now.getSeconds()]
+    .map(n => String(n).padStart(2, '0')).join(':');
+  const div = document.createElement('div');
+  div.className = type === 'step' ? 'log-step' : `log-${type}`;
+  div.textContent = type === 'step' ? msg : `[${ts}]  ${msg}`;
+  container.appendChild(div);
+  while (container.children.length > 200) container.removeChild(container.firstChild);
+  container.scrollTop = container.scrollHeight;
+}
+
+/** Show or clear the status badge below the signature panel. */
+function showStatus(text, type, desc) {
+  const badge = document.getElementById('statusBadge');
+  if (!badge) return;
+  if (!text || !type) {
+    badge.style.display = 'none';
+    badge.className = '';
+    badge.innerHTML = '';
+    return;
+  }
+  badge.className = `status-${type}`;
+  badge.style.display = 'block';
+  badge.innerHTML = `
+    <div class="badge-title">${text}</div>
+    ${desc ? `<div class="badge-desc">${desc}</div>` : ''}
+  `;
+  badge.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+/** Update the horizontal progress bar. */
+function updateProgress() {
+  const pct = PHASE_PCT[STATE.phase] || 0;
+  const el = document.getElementById('progressFill');
+  if (el) el.style.width = pct + '%';
+}
+
+/** Update visual state of step rows (active / done / locked). */
+function updateStepRows() {
+  const ph = STATE.phase;
+  const rows = [
+    { id: 'step-row-1', active: ph === 'INIT',   done: ['ROUND1','ROUND2','AGGREGATED','VERIFIED'].includes(ph) },
+    { id: 'step-row-2', active: ph === 'ROUND1', done: ['ROUND2','AGGREGATED','VERIFIED'].includes(ph) },
+    { id: 'step-row-3', active: ph === 'ROUND2', done: ['AGGREGATED','VERIFIED'].includes(ph) },
+  ];
+  for (const r of rows) {
+    const el = document.getElementById(r.id);
+    if (!el) continue;
+    el.className = 'step-row ' + (r.done ? 'done' : r.active ? 'active' : 'locked');
+  }
+}
+
+/** Enable/disable action buttons based on current phase. */
+function updateButtons() {
+  const ph = STATE.phase;
+  const setDisabled = (id, disabled) => {
+    const el = document.getElementById(id);
+    if (el && !el.classList.contains('busy')) el.disabled = disabled;
+  };
+  setDisabled('btn-round1', ph !== 'INIT');
+  setDisabled('btn-round2', ph !== 'ROUND1');
+  setDisabled('btn-agg',    ph !== 'ROUND2');
+  setDisabled('btn-verify', ph !== 'AGGREGATED' && ph !== 'VERIFIED');
+}
+
+/** Mark a button as "busy" (loading state) while async work is in flight. */
+function setBusy(id, busy) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (busy) {
+    el.dataset.orig = el.textContent;
+    el.textContent = '⏳  Working…';
+    el.disabled = true;
+    el.classList.add('busy');
+  } else {
+    el.textContent = el.dataset.orig || el.textContent;
+    el.classList.remove('busy');
+  }
+}
+
+/** Throw a friendly user-facing error if the current phase doesn't match. */
+function requirePhase(needed, action) {
+  if (STATE.phase !== needed) {
+    const hint = {
+      INIT:       'Please click "🎲 Round 1: Generate Nonces" first.',
+      ROUND1:     'Round 1 is done — please click "✍️ Partial Sign" next.',
+      ROUND2:     'Round 2 is done — please click "🔗 Aggregate" next.',
+      AGGREGATED: 'Signature is ready — click "✅ Verify Signature".',
+      VERIFIED:   'Already complete — click "↺ Reset" to start again.',
+    };
+    throw new Error(`Cannot ${action} right now. ${hint[STATE.phase] || 'Try resetting with the ↺ button.'}`);
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════
+   RENDER PARTICIPANT CARDS
+   Cards are pre-built in HTML; this function only updates values.
+   ═══════════════════════════════════════════════════════════ */
+
+function setCardVal(id, text, cls) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = text;
+  el.className = 'card-val ' + (cls || 'v-pubkey');
+}
+
+function renderCards() {
+  for (let i = 0; i < STATE.signers.length; i++) {
+    const s = STATE.signers[i];
+
+    // Public key — always available after initKeys
+    if (s.X !== null) {
+      setCardVal(`c${i}-X`, fmt(s.X), 'v-pubkey');
+    }
+
+    // Nonce commitments — available after Round 1
+    if (s.R1 !== null) {
+      setCardVal(`c${i}-R1`, fmt(s.R1), 'v-nonce');
+    } else {
+      setCardVal(`c${i}-R1`, '— (click Round 1 to generate)', 'v-empty');
+    }
+    if (s.R2 !== null) {
+      setCardVal(`c${i}-R2`, fmt(s.R2), 'v-nonce');
+    } else {
+      setCardVal(`c${i}-R2`, '— (click Round 1 to generate)', 'v-empty');
+    }
+
+    // Partial signature — available after Round 2
+    if (s.s !== null) {
+      setCardVal(`c${i}-s`, fmt(s.s), 'v-sig');
+    } else {
+      setCardVal(`c${i}-s`, '— (click Round 2 to compute)', 'v-empty');
+    }
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════
+   PROTOCOL — STEP 0: INITIALISE KEYS
+   ═══════════════════════════════════════════════════════════ */
 
 async function initKeys() {
-  STATE.signers = [];
+  STATE.signers      = [];
   STATE.coefficients = [];
-  STATE.X_tilde = null;
-  STATE.R1_agg = null;
-  STATE.R2_agg = null;
-  STATE.b = null;
-  STATE.R = null;
-  STATE.signature = null;
-  STATE.phase = 'INIT';
+  STATE.X_tilde      = null;
+  STATE.R1_agg       = null;
+  STATE.R2_agg       = null;
+  STATE.b            = null;
+  STATE.R            = null;
+  STATE.signature    = null;
+  STATE.phase        = 'INIT';
 
-  // Derive private / public keys from seeds
-  for (const def of SIGNER_DEFS) {
-    let x = await H(def.seed);
-    if (x === 0n) x = 1n;
-    const X = modpow(g, x, p);
-    STATE.signers.push({ name: def.name, x, X, r1: null, R1: null, r2: null, R2: null, s: null });
-  }
+  try {
+    // Derive deterministic key pairs from seeds
+    for (const def of SIGNER_DEFS) {
+      let x = await H(def.seed);
+      if (x === 0n) x = 1n;
+      const X = modpow(g, x, p);
+      STATE.signers.push({ name: def.name, x, X, r1: null, R1: null, r2: null, R2: null, s: null });
+    }
 
-  // Aggregate keys
-  const pubkeys = STATE.signers.map(s => s.X);
-  const agg = await keyAggregation(pubkeys);
-  STATE.X_tilde = agg.X_tilde;
-  STATE.coefficients = agg.coefficients;
+    // MuSig2 key aggregation
+    const pubkeys = STATE.signers.map(s => s.X);
+    const agg = await keyAggregation(pubkeys);
+    STATE.X_tilde      = agg.X_tilde;
+    STATE.coefficients = agg.coefficients;
 
-  // Update DOM
-  document.getElementById('aggKey').textContent = fmt(STATE.X_tilde);
-  renderCards();
-  updateButtons();
-  showStatus('', null);
-  document.getElementById('sigR').textContent = '—';
-  document.getElementById('sigS').textContent = '—';
+    // Update aggregate key display
+    const aggEl = document.getElementById('aggKey');
+    if (aggEl) aggEl.textContent = '0x' + STATE.X_tilde.toString(16).toUpperCase();
 
-  log('Keys initialised. Aggregated key X̃ = ' + STATE.X_tilde.toString(16).toUpperCase(), 'info');
-  for (let i = 0; i < STATE.signers.length; i++) {
-    const s = STATE.signers[i];
-    log(`  ${s.name}: X = ${s.X.toString(16).toUpperCase()}  a = ${STATE.coefficients[i].toString(16).toUpperCase()}`, 'info');
+    renderCards();
+    updateButtons();
+    updateStepRows();
+    updateProgress();
+    showStatus('', null);
+
+    const sigR = document.getElementById('sigR');
+    const sigS = document.getElementById('sigS');
+    if (sigR) sigR.textContent = '— (not yet computed)';
+    if (sigS) sigS.textContent = '— (not yet computed)';
+
+    log('🔑  Keys initialised. Aggregate key X̃ = 0x' + STATE.X_tilde.toString(16).toUpperCase(), 'info');
+    for (let i = 0; i < STATE.signers.length; i++) {
+      const s = STATE.signers[i];
+      log(`    ${s.name.padEnd(6)}: X = ${fmt(s.X)}  ·  binding coeff a = ${fmt(STATE.coefficients[i])}`, 'info');
+    }
+    log('✔  Ready — click "🎲 Round 1: Generate Nonces" to begin the protocol.', 'success');
+
+  } catch (err) {
+    log('❌  Initialisation failed: ' + err.message, 'error');
+    showStatus('❌ Initialisation Error', 'error', 'Could not compute keys. Please refresh the page.');
+    throw err;
   }
 }
 
-/* ─────────────────────────────────────────────
-   ROUND 1 — Generate Nonces
-   ───────────────────────────────────────────── */
+/* ═══════════════════════════════════════════════════════════
+   PROTOCOL — STEP 1: ROUND 1 — NONCE GENERATION
+   ═══════════════════════════════════════════════════════════ */
 
 async function round1() {
-  log('── Round 1: Generating nonces ──', 'info');
+  requirePhase('INIT', 'generate nonces');
 
-  for (const signer of STATE.signers) {
-    signer.r1 = BigInt(Math.floor(Math.random() * Number(q - 1n))) + 1n;
-    signer.R1 = modpow(g, signer.r1, p);
-    signer.r2 = BigInt(Math.floor(Math.random() * Number(q - 1n))) + 1n;
-    signer.R2 = modpow(g, signer.r2, p);
-    signer.s  = null;
-    log(`  ${signer.name}: R1 = ${signer.R1.toString(16).toUpperCase()}  R2 = ${signer.R2.toString(16).toUpperCase()}`, 'info');
+  // Capture message before any async work
+  const msg = document.getElementById('msgInput').value.trim();
+  if (!msg) throw new Error('The message field is empty. Please type something to sign before continuing.');
+  STATE.message = msg;
+
+  setBusy('btn-round1', true);
+  try {
+    log('', 'info');
+    log('═══════  🎲 ROUND 1 — NONCE GENERATION  ═══════', 'step');
+    log('Each signer independently picks 2 secret random scalars and publishes their group commitments.', 'info');
+    log('Formula: rᵢ ← random in [1, q)   then   Rⱼᵢ = g^rⱼᵢ mod p', 'info');
+    log('', 'info');
+
+    for (const signer of STATE.signers) {
+      signer.r1 = BigInt(Math.floor(Math.random() * Number(q - 1n))) + 1n;
+      signer.R1 = modpow(g, signer.r1, p);
+      signer.r2 = BigInt(Math.floor(Math.random() * Number(q - 1n))) + 1n;
+      signer.R2 = modpow(g, signer.r2, p);
+      signer.s  = null;
+      log(`    ${signer.name.padEnd(6)}: R₁ = ${fmt(signer.R1)}   R₂ = ${fmt(signer.R2)}`, 'info');
+    }
+
+    STATE.phase = 'ROUND1';
+    renderCards();
+    updateButtons();
+    updateStepRows();
+    updateProgress();
+    showStatus('✔  Round 1 Complete', 'warning', 'All 4 nonce commitments broadcast. Click "✍️ Partial Sign" to continue.');
+    log('', 'info');
+    log('✔  Round 1 complete — all 4 signers have broadcast (R₁, R₂). No secrets revealed yet.', 'success');
+
+  } finally {
+    setBusy('btn-round1', false);
   }
-
-  STATE.phase = 'ROUND1';
-  renderCards();
-  updateButtons();
-  showStatus('Round 1 complete — nonces generated', 'warning');
 }
 
-/* ─────────────────────────────────────────────
-   ROUND 2 — Partial Sign
-   ───────────────────────────────────────────── */
+/* ═══════════════════════════════════════════════════════════
+   PROTOCOL — STEP 2: ROUND 2 — PARTIAL SIGNING
+   ═══════════════════════════════════════════════════════════ */
 
 async function round2() {
-  log('── Round 2: Computing partial signatures ──', 'info');
+  requirePhase('ROUND1', 'compute partial signatures');
+  setBusy('btn-round2', true);
 
-  // Aggregate nonce commitments
-  STATE.R1_agg = STATE.signers.reduce((acc, s) => acc * s.R1 % p, 1n);
-  STATE.R2_agg = STATE.signers.reduce((acc, s) => acc * s.R2 % p, 1n);
-  log(`  R1_agg = ${STATE.R1_agg.toString(16).toUpperCase()}`, 'info');
-  log(`  R2_agg = ${STATE.R2_agg.toString(16).toUpperCase()}`, 'info');
+  try {
+    log('', 'info');
+    log('═══════  ✍️  ROUND 2 — PARTIAL SIGNING  ═══════', 'step');
+    log('All nonce commitments are now known and locked. Computing binding coefficient b, then each signer adds their piece.', 'info');
+    log('', 'info');
 
-  // b = H(R1_agg, R2_agg, X_tilde, message)
-  STATE.b = await H(STATE.R1_agg, STATE.R2_agg, STATE.X_tilde, STATE.message);
-  if (STATE.b === 0n) STATE.b = 1n;
-  log(`  b = ${STATE.b.toString(16).toUpperCase()}`, 'info');
+    // Aggregate nonce commitments
+    STATE.R1_agg = STATE.signers.reduce((acc, s) => acc * s.R1 % p, 1n);
+    STATE.R2_agg = STATE.signers.reduce((acc, s) => acc * s.R2 % p, 1n);
+    log(`    R₁_agg = ∏ R₁ᵢ mod p = ${fmt(STATE.R1_agg)}`, 'info');
+    log(`    R₂_agg = ∏ R₂ᵢ mod p = ${fmt(STATE.R2_agg)}`, 'info');
 
-  // R = R1_agg * R2_agg^b mod p
-  STATE.R = STATE.R1_agg * modpow(STATE.R2_agg, STATE.b, p) % p;
-  log(`  R = ${STATE.R.toString(16).toUpperCase()}`, 'info');
+    // Nonce-binding coefficient
+    STATE.b = await H(STATE.R1_agg, STATE.R2_agg, STATE.X_tilde, STATE.message);
+    if (STATE.b === 0n) STATE.b = 1n;
+    log(`    b = H(R₁_agg, R₂_agg, X̃, msg) = ${fmt(STATE.b)}  ← locks the nonces to this session`, 'info');
 
-  // Challenge e = H(R, X_tilde, message)
-  let e = await H(STATE.R, STATE.X_tilde, STATE.message);
-  if (e === 0n) e = 1n;
-  log(`  e = ${e.toString(16).toUpperCase()}`, 'info');
+    // Session nonce
+    STATE.R = STATE.R1_agg * modpow(STATE.R2_agg, STATE.b, p) % p;
+    log(`    R = R₁_agg · R₂_agg^b mod p = ${fmt(STATE.R)}`, 'info');
 
-  // Partial signatures s_i = (r1_i + b * r2_i + e * a_i * x_i) mod q
-  for (let i = 0; i < STATE.signers.length; i++) {
-    const s = STATE.signers[i];
-    const a_i = STATE.coefficients[i];
-    s.s = ((s.r1 + STATE.b * s.r2 + e * a_i * s.x) % q + q) % q;
-    log(`  ${s.name}: s_i = ${s.s.toString(16).toUpperCase()}`, 'info');
+    // Schnorr challenge
+    let e = await H(STATE.R, STATE.X_tilde, STATE.message);
+    if (e === 0n) e = 1n;
+    log(`    e = H(R, X̃, "${STATE.message}") = ${fmt(e)}  ← Schnorr challenge`, 'info');
+    log('', 'info');
+
+    // Partial signatures
+    for (let i = 0; i < STATE.signers.length; i++) {
+      const s   = STATE.signers[i];
+      const a_i = STATE.coefficients[i];
+      s.s = ((s.r1 + STATE.b * s.r2 + e * a_i * s.x) % q + q) % q;
+      log(`    ${s.name.padEnd(6)}: sᵢ = r₁ + b·r₂ + e·aᵢ·xᵢ mod q = ${fmt(s.s)}`, 'info');
+    }
+
+    STATE.phase = 'ROUND2';
+    renderCards();
+    updateButtons();
+    updateStepRows();
+    updateProgress();
+    showStatus('✔  Round 2 Complete', 'warning', 'Partial signatures computed. Click "🔗 Aggregate Signature" to combine them.');
+    log('', 'info');
+    log('✔  Round 2 complete — 4 partial signatures ready to aggregate.', 'success');
+
+  } finally {
+    setBusy('btn-round2', false);
   }
-
-  STATE.phase = 'ROUND2';
-  renderCards();
-  updateButtons();
-  showStatus('Round 2 complete — partial signatures computed', 'warning');
 }
 
-/* ─────────────────────────────────────────────
-   AGGREGATE SIGNATURE
-   ───────────────────────────────────────────── */
+/* ═══════════════════════════════════════════════════════════
+   PROTOCOL — STEP 3: AGGREGATE SIGNATURE
+   ═══════════════════════════════════════════════════════════ */
 
 async function aggregateSig() {
-  log('── Aggregating signatures ──', 'info');
+  requirePhase('ROUND2', 'aggregate signatures');
+  setBusy('btn-agg', true);
 
-  const s = STATE.signers.reduce((acc, signer) => (acc + signer.s) % q, 0n);
-  STATE.signature = { R: STATE.R, s };
+  try {
+    log('', 'info');
+    log('═══════  🔗  SIGNATURE AGGREGATION  ═══════', 'step');
+    log('Sum all partial signatures: s = Σ sᵢ mod q', 'info');
+    log('', 'info');
 
-  document.getElementById('sigR').textContent = STATE.signature.R.toString(16).toUpperCase();
-  document.getElementById('sigS').textContent = STATE.signature.s.toString(16).toUpperCase();
+    const s = STATE.signers.reduce((acc, signer) => (acc + signer.s) % q, 0n);
+    STATE.signature = { R: STATE.R, s };
 
-  log(`  Final (R, s) = (${STATE.signature.R.toString(16).toUpperCase()}, ${STATE.signature.s.toString(16).toUpperCase()})`, 'success');
+    const partialsStr = STATE.signers.map(sn => fmt(sn.s)).join(' + ');
+    log(`    ${partialsStr}`, 'info');
+    log(`    s (mod q) = ${fmt(s)}`, 'info');
+    log('', 'info');
+    log(`    Final signature σ = ( R = ${fmt(STATE.signature.R)},  s = ${fmt(STATE.signature.s)} )`, 'success');
 
-  STATE.phase = 'AGGREGATED';
-  updateButtons();
-  showStatus('Signature aggregated — click Verify to check', 'warning');
+    // Update signature display
+    const sigR = document.getElementById('sigR');
+    const sigS = document.getElementById('sigS');
+    if (sigR) {
+      sigR.textContent = '0x' + STATE.signature.R.toString(16).toUpperCase();
+      sigR.classList.add('has-value');
+    }
+    if (sigS) {
+      sigS.textContent = '0x' + STATE.signature.s.toString(16).toUpperCase();
+      sigS.classList.add('has-value');
+    }
+
+    STATE.phase = 'AGGREGATED';
+    updateButtons();
+    updateStepRows();
+    updateProgress();
+    showStatus('🎉  Signature Ready!', 'warning', 'Click "✅ Verify Signature" to confirm it is valid, or edit the message to watch it fail.');
+    log('✔  Aggregation complete. Click "✅ Verify Signature".', 'success');
+
+  } finally {
+    setBusy('btn-agg', false);
+  }
 }
 
-/* ─────────────────────────────────────────────
-   VERIFY SIGNATURE
-   ───────────────────────────────────────────── */
+/* ═══════════════════════════════════════════════════════════
+   PROTOCOL — STEP 4: VERIFY
+   ═══════════════════════════════════════════════════════════ */
 
 async function verify() {
-  if (!STATE.signature) return;
-
-  const msg = document.getElementById('msgInput').value;
-  log(`── Verifying signature for message: "${msg}" ──`, 'info');
-
-  // Recompute challenge with the current message (may differ if tampered)
-  let e = await H(STATE.signature.R, STATE.X_tilde, msg);
-  if (e === 0n) e = 1n;
-
-  // LHS: g^s mod p
-  const lhs = modpow(g, STATE.signature.s, p);
-  // RHS: R * X_tilde^e mod p
-  const rhs = STATE.signature.R * modpow(STATE.X_tilde, e, p) % p;
-
-  log(`  e = ${e.toString(16).toUpperCase()}`, 'info');
-  log(`  LHS (g^s)         = ${lhs.toString(16).toUpperCase()}`, 'info');
-  log(`  RHS (R·X̃^e)      = ${rhs.toString(16).toUpperCase()}`, 'info');
-
-  const valid = lhs === rhs;
-
-  if (valid) {
-    log('✅ SIGNATURE VALID', 'success');
-    showStatus('✅ SIGNATURE VALID', 'success');
-  } else {
-    log('❌ SIGNATURE INVALID — message was tampered or wrong key', 'error');
-    showStatus('❌ SIGNATURE INVALID', 'error');
+  if (STATE.phase !== 'AGGREGATED' && STATE.phase !== 'VERIFIED') {
+    throw new Error('No signature to verify yet. Please complete all 3 steps first (Round 1 → Round 2 → Aggregate).');
+  }
+  if (!STATE.signature) {
+    throw new Error('Signature data is missing. Please complete the protocol steps and try again.');
   }
 
-  STATE.phase = 'VERIFIED';
-  updateButtons();
+  const msg = document.getElementById('msgInput').value;
+  if (!msg.trim()) {
+    showStatus('⚠️  Empty Message', 'error', 'Please type something in the message field before verifying.');
+    log('⚠️  Verification skipped — message field is empty.', 'warning');
+    return;
+  }
+
+  setBusy('btn-verify', true);
+  try {
+    log('', 'info');
+    log('═══════  ✅  SIGNATURE VERIFICATION  ═══════', 'step');
+    log(`Verifying for message: "${msg}"`, 'info');
+    log('Math check: Does  g^s  ≡  R · X̃^e  (mod p) ?', 'info');
+    log('', 'info');
+
+    let e = await H(STATE.signature.R, STATE.X_tilde, msg);
+    if (e === 0n) e = 1n;
+
+    const lhs = modpow(g, STATE.signature.s, p);
+    const rhs = STATE.signature.R * modpow(STATE.X_tilde, e, p) % p;
+
+    log(`    Challenge e = H(R, X̃, msg)  = ${fmt(e)}`, 'info');
+    log(`    LHS  g^s                     = ${fmt(lhs)}`, 'info');
+    log(`    RHS  R · X̃^e                = ${fmt(rhs)}`, 'info');
+    log('', 'info');
+
+    const valid = (lhs === rhs);
+
+    if (valid) {
+      log('    ✅  MATCH — LHS equals RHS. Signature is VALID.', 'success');
+      log('    All 4 signers approved this exact message. The math is consistent.', 'success');
+      showStatus('✅  SIGNATURE VALID', 'success', 'All 4 signers approved this message. g^s = R·X̃^e ✓');
+    } else {
+      log('    ❌  MISMATCH — LHS ≠ RHS. Signature is INVALID.', 'error');
+      log('    The message was changed after signing (or the signature was tampered with).', 'error');
+      showStatus('❌  SIGNATURE INVALID', 'error', 'The message was changed after signing — proving cryptographic message binding!');
+    }
+
+    STATE.phase = 'VERIFIED';
+    updateButtons();
+    updateStepRows();
+    updateProgress();
+
+  } finally {
+    setBusy('btn-verify', false);
+  }
 }
 
-/* ─────────────────────────────────────────────
-   ROGUE KEY ATTACK DEMO
-   ───────────────────────────────────────────── */
+/* ═══════════════════════════════════════════════════════════
+   SECURITY DEMO — ROGUE KEY ATTACK
+   ═══════════════════════════════════════════════════════════ */
 
 async function rogueKeyAttack() {
-  log('═══════════════════════════════════════', 'warning');
-  log('=== ROGUE KEY ATTACK DEMO ===', 'warning');
-  log('═══════════════════════════════════════', 'warning');
+  setBusy('btn-attack', true);
+  try {
+    log('', 'info');
+    log('═══════  ⚠️  ROGUE KEY ATTACK DEMO  ═══════', 'step');
+    log('Scenario: Rahul acts as a malicious signer. He wants to control the aggregate key solo.', 'warning');
+    log('', 'info');
 
-  // Attacker targets T = g^42 mod p (a valid group element)
-  const T = modpow(g, 42n, p);
-  log(`  Target key T = g^42 = ${T.toString(16).toUpperCase()}`, 'warning');
+    // Rahul's target: a group element for which he knows the discrete log (42)
+    const T = modpow(g, 42n, p);
+    log(`SETUP:  Rahul picks target T = g^42 mod p = ${fmt(T)}  (he knows the private key 42)`, 'warning');
 
-  // Max's public key
-  const X1 = STATE.signers[0].X;
-  log(`  Max X1 = ${X1.toString(16).toUpperCase()}`, 'warning');
+    const X1 = STATE.signers[0].X;
+    log(`        Max's honest public key X1 = ${fmt(X1)}`, 'warning');
 
-  // Attacker crafts a rogue key: X2_rogue = T * X1^{-1} mod p
-  // So that naive aggregate X1 * X2_rogue = T
-  const X2_rogue = T * modinv(X1, p) % p;
-  log(`  Attacker's rogue key X2_rogue = T·X1⁻¹ = ${X2_rogue.toString(16).toUpperCase()}`, 'warning');
+    // Rogue key: X2 = T · X1⁻¹  so that  X1 · X2 = T
+    const X2_rogue = T * modinv(X1, p) % p;
+    log(`ATTACK: Rahul crafts rogue key X2 = T · X1⁻¹ mod p = ${fmt(X2_rogue)}`, 'warning');
+    log('', 'info');
 
-  // ── Naive (no key aggregation) ──
-  const naive_agg = X1 * X2_rogue % p;
-  const naiveSucceeded = naive_agg === T;
-  log(
-    naiveSucceeded
-      ? `❌ NAIVE SCHEME: ATTACK SUCCEEDED — naive_agg (${naive_agg.toString(16).toUpperCase()}) === T — attacker controls the aggregate key!`
-      : `  NAIVE: naive_agg = ${naive_agg.toString(16).toUpperCase()} (unexpected — check math)`,
-    naiveSucceeded ? 'error' : 'info'
-  );
+    /* ── Scenario 1: Naive aggregation ── */
+    log('─── SCENARIO 1: Naive aggregation  (X_agg = X1 · X2 mod p) ───', 'warning');
+    const naive_agg = X1 * X2_rogue % p;
+    const naiveSucceeded = (naive_agg === T);
+    log(`    Naive aggregate = ${fmt(naive_agg)}`, 'warning');
+    log(`    Target T         = ${fmt(T)}`, 'warning');
+    if (naiveSucceeded) {
+      log('    ❌  NAIVE BROKEN — aggregate equals T! Rahul can sign anything as "both signers".', 'error');
+    } else {
+      log('    (Unexpected: naive scheme did not produce T — please check the math.)', 'info');
+    }
+    log('', 'info');
 
-  // ── MuSig2 key aggregation with rogue key ──
-  log('  Running MuSig2 key aggregation with [X1, X2_rogue]…', 'warning');
-  const agg = await keyAggregation([X1, X2_rogue]);
+    /* ── Scenario 2: MuSig2 aggregation with same keys ── */
+    log('─── SCENARIO 2: MuSig2 aggregation  (X̃ = X1^a1 · X2^a2 mod p) ───', 'warning');
+    const agg = await keyAggregation([X1, X2_rogue]);
+    log(`    Binding coeff a1 (Max's)   = ${fmt(agg.coefficients[0])}`, 'warning');
+    log(`    Binding coeff a2 (Rahul's) = ${fmt(agg.coefficients[1])}`, 'warning');
+    log(`    MuSig2 aggregate X̃         = ${fmt(agg.X_tilde)}`, 'warning');
+    log(`    Target T                    = ${fmt(T)}`, 'warning');
 
-  log(`  MuSig2 coeff a1 = ${agg.coefficients[0].toString(16).toUpperCase()}`, 'warning');
-  log(`  MuSig2 coeff a2 = ${agg.coefficients[1].toString(16).toUpperCase()}`, 'warning');
-  log(`  MuSig2 X̃        = ${agg.X_tilde.toString(16).toUpperCase()}`, 'warning');
-  log(`  Target T         = ${T.toString(16).toUpperCase()}`, 'warning');
+    const attackFailed = (agg.X_tilde !== T);
+    if (attackFailed) {
+      log('    ✅  MUSIG2 SAFE — X̃ ≠ T. The rogue key technique is neutralised!', 'success');
+      log('', 'info');
+      log('WHY IT WORKS:', 'info');
+      log('    a2 = H(L, X2_rogue) depends on L = H(all public keys), which depends on X2_rogue.', 'info');
+      log('    To craft X2_rogue for the attack, Rahul needs a2. But a2 depends on X2_rogue.', 'info');
+      log('    It is circular — solving it requires breaking the Discrete Logarithm Problem.', 'info');
+    } else {
+      log('    ❌  Unexpected: X̃ equals T. This should not happen with correct coefficients.', 'error');
+    }
 
-  const attackFailed = agg.X_tilde !== T;
-  log(
-    attackFailed
-      ? `✅ MUSIG2: ATTACK FAILED — X̃ (${agg.X_tilde.toString(16).toUpperCase()}) ≠ T — the rogue key technique is neutralised!`
-      : `❌ MUSIG2: Unexpected — X̃ equals target (this should not happen with correct coefficients)`,
-    attackFailed ? 'success' : 'error'
-  );
+    log('', 'info');
+    log('════════════════  SUMMARY  ════════════════', 'step');
+    log(`    Naive  (X_agg = X1·X2):  ${naiveSucceeded  ? '❌  BROKEN  — Rahul controls the key!' : '✅  OK'}`, naiveSucceeded ? 'error' : 'success');
+    log(`    MuSig2 (X̃  = X1^a1·X2^a2): ${attackFailed ? '✅  SAFE    — Attack defeated by binding coefficients' : '❌  BROKEN'}`, attackFailed ? 'success' : 'error');
 
-  log('  WHY IT WORKS: MuSig2 multiplies each X_i^{a_i} where a_i = H(L, X_i).', 'info');
-  log('  The attacker cannot predict a1 and a2 before committing to X2_rogue,', 'info');
-  log('  so the product X1^a1 · X2_rogue^a2 no longer equals T.', 'info');
-  log('═══════════════════════════════════════', 'warning');
+    showStatus(
+      attackFailed ? '✅  MuSig2 Defeated the Attack!' : '❌  Unexpected Result',
+      attackFailed ? 'success' : 'error',
+      attackFailed
+        ? 'Binding coefficients make the rogue key technique mathematically infeasible.'
+        : 'Check the implementation — this should not happen.'
+    );
 
-  showStatus(
-    attackFailed ? '✅ MuSig2 defeated the rogue key attack' : '❌ Unexpected result',
-    attackFailed ? 'success' : 'error'
-  );
+  } finally {
+    setBusy('btn-attack', false);
+  }
 }
 
-/* ─────────────────────────────────────────────
+/* ═══════════════════════════════════════════════════════════
    RESET
-   ───────────────────────────────────────────── */
+   ═══════════════════════════════════════════════════════════ */
 
 async function reset() {
   document.getElementById('log').innerHTML = '';
   document.getElementById('msgInput').value = 'MuSig2 Demo';
   STATE.message = 'MuSig2 Demo';
   showStatus('', null);
-  document.getElementById('sigR').textContent = '—';
-  document.getElementById('sigS').textContent = '—';
-  log('↺ Reset — reinitialising keys…', 'info');
+
+  // Clear signature values
+  const sigR = document.getElementById('sigR');
+  const sigS = document.getElementById('sigS');
+  if (sigR) { sigR.textContent = '— (not yet computed)'; sigR.classList.remove('has-value'); }
+  if (sigS) { sigS.textContent = '— (not yet computed)'; sigS.classList.remove('has-value'); }
+
+  log('↺  Resetting — reinitialising keys…', 'info');
   await initKeys();
 }
 
-/* ─────────────────────────────────────────────
-   RENDER CARDS
-   ───────────────────────────────────────────── */
+/* ═══════════════════════════════════════════════════════════
+   ERROR WRAPPER & BOOT
+   ═══════════════════════════════════════════════════════════ */
 
-function fmt(val) {
-  if (val === null || val === undefined) return '—';
-  const hex = val.toString(16).toUpperCase();
-  return hex.length > 8 ? hex.slice(0, 8) + '…' : hex;
-}
-
-function renderCards() {
-  const container = document.getElementById('cardsRow');
-
-  // Build cards on first call, update spans on subsequent calls
-  if (container.children.length === 0) {
-    for (let i = 0; i < STATE.signers.length; i++) {
-      const s = STATE.signers[i];
-      const card = document.createElement('div');
-      card.className = 'card';
-      card.id = `card-${i}`;
-      card.innerHTML = `
-        <div class="card-name">${s.name}</div>
-        <div class="card-row"><span class="lbl">pub:</span><span class="val" id="c${i}-X">—</span></div>
-        <div class="card-row"><span class="lbl">R₁: </span><span class="val" id="c${i}-R1">—</span></div>
-        <div class="card-row"><span class="lbl">R₂: </span><span class="val" id="c${i}-R2">—</span></div>
-        <div class="card-row"><span class="lbl">s:  </span><span class="val" id="c${i}-s">—</span></div>
-      `;
-      container.appendChild(card);
-    }
+/** Wraps an async function with friendly error display. */
+const safe = fn => async () => {
+  try {
+    await fn();
+  } catch (err) {
+    const msg = err.message || 'An unexpected error occurred.';
+    log('❌  ' + msg, 'error');
+    showStatus('❌  Something went wrong', 'error', msg);
+    console.error('[MuSig2 Lab]', err);
   }
-
-  for (let i = 0; i < STATE.signers.length; i++) {
-    const s = STATE.signers[i];
-    document.getElementById(`c${i}-X`).textContent  = fmt(s.X);
-    document.getElementById(`c${i}-R1`).textContent = fmt(s.R1);
-    document.getElementById(`c${i}-R2`).textContent = fmt(s.R2);
-    document.getElementById(`c${i}-s`).textContent  = fmt(s.s);
-  }
-}
-
-/* ─────────────────────────────────────────────
-   LOGGING
-   ───────────────────────────────────────────── */
-
-function log(msg, type = 'info') {
-  const container = document.getElementById('log');
-  const now = new Date();
-  const ts = [now.getHours(), now.getMinutes(), now.getSeconds()]
-    .map(n => String(n).padStart(2, '0'))
-    .join(':');
-  const div = document.createElement('div');
-  div.className = `log-${type}`;
-  div.textContent = `[${ts}] ${msg}`;
-  container.appendChild(div);
-
-  // Keep max 100 entries
-  while (container.children.length > 100) {
-    container.removeChild(container.firstChild);
-  }
-  container.scrollTop = container.scrollHeight;
-}
-
-/* ─────────────────────────────────────────────
-   STATUS BADGE
-   ───────────────────────────────────────────── */
-
-function showStatus(text, type) {
-  const badge = document.getElementById('statusBadge');
-  if (!text || !type) {
-    badge.style.display = 'none';
-    badge.className = '';
-    badge.textContent = '';
-    return;
-  }
-  badge.textContent = text;
-  badge.className = `status-${type}`;
-  badge.style.display = 'block';
-}
-
-/* ─────────────────────────────────────────────
-   BUTTON STATE
-   ───────────────────────────────────────────── */
-
-function updateButtons() {
-  const ph = STATE.phase;
-  document.getElementById('btn-round1').disabled = (ph !== 'INIT');
-  document.getElementById('btn-round2').disabled = (ph !== 'ROUND1');
-  document.getElementById('btn-agg').disabled    = (ph !== 'ROUND2');
-  document.getElementById('btn-verify').disabled = (ph !== 'AGGREGATED' && ph !== 'VERIFIED');
-  // btn-attack and btn-reset are always enabled
-}
-
-/* ─────────────────────────────────────────────
-   BOOT
-   ───────────────────────────────────────────── */
+};
 
 document.addEventListener('DOMContentLoaded', async () => {
-  await initKeys();
+  // Boot — initialise keys on page load
+  await safe(initKeys)();
 
-  const wrap = fn => async () => { try { await fn(); } catch (err) { log(err.message, 'error'); } };
+  // Wire up buttons
+  document.getElementById('btn-round1').addEventListener('click', safe(round1));
+  document.getElementById('btn-round2').addEventListener('click', safe(round2));
+  document.getElementById('btn-agg')   .addEventListener('click', safe(aggregateSig));
+  document.getElementById('btn-verify').addEventListener('click', safe(verify));
+  document.getElementById('btn-attack').addEventListener('click', safe(rogueKeyAttack));
+  document.getElementById('btn-reset') .addEventListener('click', safe(reset));
 
-  document.getElementById('btn-round1').addEventListener('click', wrap(round1));
-  document.getElementById('btn-round2').addEventListener('click', wrap(round2));
-  document.getElementById('btn-agg').addEventListener('click',    wrap(aggregateSig));
-  document.getElementById('btn-verify').addEventListener('click', wrap(verify));
-  document.getElementById('btn-attack').addEventListener('click', wrap(rogueKeyAttack));
-  document.getElementById('btn-reset').addEventListener('click',  wrap(reset));
-
-  document.getElementById('msgInput').addEventListener('input', async (e) => {
+  // Live re-verify on message change (once a signature exists)
+  document.getElementById('msgInput').addEventListener('input', async e => {
     STATE.message = e.target.value;
     if (STATE.phase === 'AGGREGATED' || STATE.phase === 'VERIFIED') {
-      try { await verify(); } catch (err) { log(err.message, 'error'); }
+      await safe(verify)();
     }
   });
 });

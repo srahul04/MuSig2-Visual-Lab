@@ -4,8 +4,11 @@
 ![No Dependencies](https://img.shields.io/badge/Dependencies-None-green)
 ![BIP 327](https://img.shields.io/badge/Standard-BIP%20327-orange)
 ![Educational](https://img.shields.io/badge/Purpose-Educational-purple)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-Vercel-black?logo=vercel)](https://musig2visuallab.vercel.app/)
 
 An interactive, browser-based simulation of the **MuSig2** multi-signature protocol. Watch four participants (Max, Lucie, Alicia, and Rahul) jointly produce a single Schnorr signature — step by step, with every intermediate value displayed.
+
+**Live Demo:** [https://musig2visuallab.vercel.app/](https://musig2visuallab.vercel.app/)
 
 > ⚠️ **This is a teaching tool.** It uses a tiny prime group (p=10007) for readability. Never use this code for real cryptography.
 

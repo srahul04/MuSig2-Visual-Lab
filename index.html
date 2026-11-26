@@ -1,267 +1,742 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>MuSig2 Visual Lab</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
+    :root {
+      --bg:      #0a0e17;
+      --surf:    #161b22;
+      --surf2:   #1c2128;
+      --border:  #30363d;
+      --text:    #e6edf3;
+      --muted:   #8b949e;
+      --blue:    #388bfd;
+      --green:   #3fb950;
+      --red:     #f85149;
+      --yellow:  #d29922;
+      --purple:  #bc8cff;
+      --r:       8px;
+    }
+
     body {
-      background: #0d1117;
-      color: #e6edf3;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
       font-size: 14px;
-      min-height: 100vh;
-      padding: 24px 16px 48px;
+      line-height: 1.55;
+      padding: 16px 20px 48px;
+      max-width: 1400px;
+      margin: 0 auto;
     }
 
-    /* ── Header ── */
-    header {
-      text-align: center;
-      margin-bottom: 28px;
+    /* ---- HEADER ---- */
+    .page-header {
+      display: flex;
+      align-items: baseline;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding: 12px 18px;
+      background: var(--surf);
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      margin-bottom: 14px;
+      border-top: 3px solid var(--blue);
     }
-    header h1 {
-      font-size: 2rem;
+
+    .hd-title  { font-size: 1.25rem; font-weight: 800; letter-spacing: -0.3px; }
+    .hd-sub    { font-size: 0.8rem; color: var(--muted); flex: 1; }
+    .hd-pill   {
+      font-size: 0.7rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.08em; color: var(--blue);
+      background: #1a2d4a; border: 1px solid #1f4280;
+      border-radius: 20px; padding: 3px 10px;
+    }
+
+    /* ---- MAIN 2-COLUMN GRID ---- */
+    .grid-main {
+      display: grid;
+      grid-template-columns: 1fr 360px;
+      gap: 14px;
+      margin-bottom: 14px;
+      align-items: start;
+    }
+
+    /* ---- PANEL LABEL ---- */
+    .panel-label {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--muted);
       font-weight: 700;
-      letter-spacing: .5px;
-    }
-    header p {
-      color: #8b949e;
-      margin-top: 6px;
-      font-size: .9rem;
+      margin-bottom: 8px;
     }
 
-    /* ── Control rows ── */
-    .row {
+    /* ---- PARTICIPANT CARDS ---- */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .card {
+      background: var(--surf);
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      padding: 12px 14px;
+      transition: border-color 0.2s;
+    }
+
+    .card:hover { border-color: var(--blue); }
+
+    .card-blue   { border-left: 3px solid #1f6feb; }
+    .card-green  { border-left: 3px solid #238636; }
+    .card-purple { border-left: 3px solid #6e40c9; }
+    .card-orange { border-left: 3px solid #9e6a03; }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .card-initial {
+      width: 26px; height: 26px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.75rem; font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    .ci-blue   { background: #1a2d4a; color: var(--blue); }
+    .ci-green  { background: #0d2419; color: var(--green); }
+    .ci-purple { background: #2d1f4a; color: var(--purple); }
+    .ci-orange { background: #2a1f0a; color: var(--yellow); }
+
+    .card-name { font-weight: 700; font-size: 0.95rem; }
+
+    .cv {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 3px 0;
+      border-bottom: 1px solid var(--surf2);
+    }
+    .cv:last-child { border-bottom: none; }
+
+    .cl {
+      font-size: 0.65rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      width: 20px;
+      flex-shrink: 0;
+      font-weight: 600;
+    }
+
+    .cv-val {
+      font-family: 'Courier New', monospace;
+      font-size: 0.8rem;
+      color: var(--muted);
+      flex: 1;
+    }
+
+    .cv-val.vk { color: var(--blue); }
+    .cv-val.vn { color: var(--green); }
+    .cv-val.vs { color: var(--purple); }
+    .cv-val.ve { color: #3d444d; font-style: italic; font-size: 0.72rem; }
+
+    /* ---- RIGHT COLUMN ---- */
+    .col-right {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* ---- INFO PANELS ---- */
+    .info-panel {
+      background: var(--surf);
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      padding: 10px 14px;
+    }
+
+    .info-row {
       display: flex;
       align-items: center;
       gap: 10px;
-      margin-bottom: 14px;
       flex-wrap: wrap;
-    }
-    .row label {
-      color: #8b949e;
-      font-weight: 600;
-      white-space: nowrap;
-    }
-    .row input[type="text"] {
-      background: #161b22;
-      border: 1px solid #30363d;
-      border-radius: 6px;
-      color: #e6edf3;
-      padding: 6px 12px;
-      font-size: .9rem;
-      flex: 1;
-      min-width: 180px;
-      max-width: 400px;
-      outline: none;
-      transition: border-color .2s;
-    }
-    .row input[type="text"]:focus {
-      border-color: #388bfd;
-    }
-    .row .value {
-      font-family: 'Courier New', monospace;
-      color: #388bfd;
-      word-break: break-all;
     }
 
-    /* ── Participant cards ── */
-    .cards-row {
-      display: flex;
-      gap: 14px;
-      margin-bottom: 20px;
-      flex-wrap: wrap;
-    }
-    .card {
-      background: #161b22;
-      border: 1px solid #30363d;
-      border-radius: 10px;
-      padding: 16px;
-      flex: 1;
-      min-width: 180px;
-      transition: border-color .2s;
-    }
-    .card:hover { border-color: #388bfd44; }
-    .card-name {
+    .info-label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
       font-weight: 700;
-      font-size: 1rem;
-      margin-bottom: 10px;
-      color: #e6edf3;
+      white-space: nowrap;
     }
-    .card-row {
+
+    .info-val {
+      font-family: 'Courier New', monospace;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--blue);
+    }
+
+    .info-hint { font-size: 0.72rem; color: #555d68; }
+
+    #msgInput {
+      flex: 1;
+      min-width: 140px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      padding: 6px 10px;
+      font-size: 0.88rem;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    #msgInput:focus { border-color: var(--blue); }
+
+    /* ---- PROGRESS BAR ---- */
+    .progress-wrap {
+      background: var(--surf);
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      padding: 8px 14px;
+    }
+
+    .progress-labels {
       display: flex;
       justify-content: space-between;
-      align-items: baseline;
+      font-size: 0.65rem;
+      color: var(--muted);
       margin-bottom: 5px;
-      gap: 6px;
-    }
-    .card-row .lbl {
-      color: #8b949e;
-      font-family: 'Courier New', monospace;
-      font-size: .78rem;
-      white-space: nowrap;
-    }
-    .card-row .val {
-      font-family: 'Courier New', monospace;
-      font-size: .78rem;
-      color: #58a6ff;
-      word-break: break-all;
-      text-align: right;
     }
 
-    /* ── Buttons ── */
-    .btn-row {
+    .progress-bar {
+      height: 4px;
+      background: var(--surf2);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--blue), var(--green));
+      border-radius: 2px;
+      transition: width 0.4s ease;
+      width: 0%;
+    }
+
+    /* ---- STEP ROWS ---- */
+    .steps-panel {
+      background: var(--surf);
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      overflow: hidden;
+    }
+
+    .step-row {
       display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-      margin-bottom: 20px;
+      align-items: center;
+      gap: 0;
+      border-bottom: 1px solid var(--border);
+      transition: background 0.15s;
     }
+
+    .step-row:last-child { border-bottom: none; }
+
+    .step-row.active  { background: #0d1829; }
+    .step-row.done    { opacity: 0.65; }
+    .step-row.locked  { opacity: 0.4; }
+
+    .step-num {
+      display: flex; align-items: center; justify-content: center;
+      width: 36px; height: 100%;
+      min-height: 52px;
+      font-size: 0.85rem; font-weight: 800;
+      color: var(--muted);
+      border-right: 1px solid var(--border);
+      flex-shrink: 0;
+      background: var(--surf2);
+    }
+
+    .step-row.active .step-num  { color: var(--blue); }
+    .step-row.done   .step-num  { color: var(--green); }
+
+    .step-info { flex: 1; padding: 8px 12px; }
+    .step-title { font-weight: 700; font-size: 0.85rem; margin-bottom: 2px; }
+    .step-desc  { font-size: 0.75rem; color: var(--muted); line-height: 1.4; }
+
+    .step-action {
+      padding: 8px 10px;
+      border-left: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    /* ---- BUTTONS ---- */
     button {
-      border: none;
-      border-radius: 6px;
-      cursor: pointer;
-      font-size: .85rem;
-      font-weight: 600;
-      padding: 8px 16px;
-      transition: opacity .15s, transform .1s;
+      border: none; border-radius: 6px; cursor: pointer;
+      font-size: 0.82rem; font-weight: 700; font-family: inherit;
+      padding: 7px 14px;
+      transition: opacity 0.15s, transform 0.1s;
       white-space: nowrap;
     }
-    button:disabled {
-      opacity: .35;
-      cursor: not-allowed;
-      transform: none !important;
+
+    button:disabled          { opacity: 0.3; cursor: not-allowed; transform: none !important; }
+    button:not(:disabled):hover  { opacity: 0.82; }
+    button:not(:disabled):active { transform: scale(0.97); }
+    button.busy              { opacity: 0.65; cursor: wait !important; }
+
+    .btn-g { background: #238636; color: #fff; }
+    .btn-b { background: #1f6feb; color: #fff; }
+    .btn-p { background: #6e40c9; color: #fff; }
+    .btn-c { background: var(--blue); color: #fff; }
+    .btn-y { background: #9e6a03; color: #fff; border: 1px solid var(--yellow); }
+    .btn-r { background: var(--surf2); color: var(--text); border: 1px solid var(--border); }
+
+    /* ---- SIGNATURE PANEL ---- */
+    .sig-panel {
+      background: var(--surf);
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      padding: 10px 14px;
     }
-    button:not(:disabled):hover { opacity: .88; }
-    button:not(:disabled):active { transform: scale(.97); }
 
-    #btn-round1  { background: #238636; color: #fff; }
-    #btn-round2  { background: #1f6feb; color: #fff; }
-    #btn-agg     { background: #8957e5; color: #fff; }
-    #btn-verify  { background: #388bfd; color: #fff; }
-    #btn-attack  { background: #b08800; color: #fff; border: 1px solid #d29922; }
-    #btn-reset   { background: #21262d; color: #e6edf3; border: 1px solid #30363d; }
-
-    /* ── Signature display ── */
     .sig-row {
-      background: #161b22;
-      border: 1px solid #30363d;
-      border-radius: 8px;
-      padding: 12px 16px;
-      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 3px 0;
+    }
+
+    .sig-row + .sig-row { border-top: 1px solid var(--surf2); }
+
+    .sig-label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      font-weight: 700;
+      width: 60px;
+      flex-shrink: 0;
+    }
+
+    .sig-val {
       font-family: 'Courier New', monospace;
-      font-size: .82rem;
-      color: #8b949e;
+      font-size: 0.88rem;
+      color: var(--blue);
       word-break: break-all;
     }
-    .sig-row span { color: #58a6ff; }
-    .sig-row .sig-label { color: #8b949e; margin-right: 6px; }
 
-    /* ── Status badge ── */
+    /* ---- ACTION ROW ---- */
+    .action-row { display: flex; gap: 8px; }
+
+    /* ---- STATUS BADGE ---- */
     #statusBadge {
       display: none;
       text-align: center;
-      font-size: 1.3rem;
+      padding: 12px 16px;
+      border-radius: var(--r);
+      border: 1px solid transparent;
       font-weight: 700;
-      padding: 14px;
-      border-radius: 10px;
-      margin-bottom: 18px;
-      border: 2px solid transparent;
-    }
-    #statusBadge.status-success {
-      background: #0f2a0f;
-      border-color: #238636;
-      color: #3fb950;
-    }
-    #statusBadge.status-error {
-      background: #2a0f0f;
-      border-color: #da3633;
-      color: #f85149;
-    }
-    #statusBadge.status-warning {
-      background: #2a200f;
-      border-color: #d29922;
-      color: #e3b341;
+      font-size: 0.95rem;
     }
 
-    /* ── Log ── */
-    #log {
+    #statusBadge.status-success { background: #0d2419; border-color: var(--green); color: var(--green); }
+    #statusBadge.status-error   { background: #2a0f0f; border-color: var(--red);   color: var(--red);   }
+    #statusBadge.status-warning { background: #2a200f; border-color: var(--yellow);color: var(--yellow);}
+
+    .badge-title { font-size: 1.1rem; font-weight: 800; }
+    .badge-desc  { font-size: 0.8rem; font-weight: 400; color: var(--muted); margin-top: 3px; }
+
+    /* ---- BOTTOM GRID ---- */
+    .grid-bottom {
+      display: grid;
+      grid-template-columns: 1fr 360px;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    /* ---- LOG ---- */
+    .log-panel {
       background: #010409;
-      border: 1px solid #30363d;
-      border-radius: 8px;
-      padding: 10px 14px;
-      max-height: 300px;
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      overflow: hidden;
+    }
+
+    .log-header-bar {
+      background: var(--surf);
+      padding: 6px 12px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .live-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      animation: blink 2s infinite;
+    }
+
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+    #log {
+      padding: 8px 12px;
+      max-height: 160px;
       overflow-y: auto;
       font-family: 'Courier New', monospace;
-      font-size: .78rem;
+      font-size: 0.76rem;
       line-height: 1.6;
     }
-    .log-info    { color: #8b949e; }
-    .log-success { color: #3fb950; }
-    .log-error   { color: #f85149; }
-    .log-warning { color: #e3b341; }
 
-    /* ── Misc ── */
-    .section-title {
-      color: #8b949e;
-      font-size: .75rem;
-      text-transform: uppercase;
-      letter-spacing: .08em;
-      margin-bottom: 8px;
-      font-weight: 600;
+    .log-info    { color: var(--muted); }
+    .log-success { color: var(--green); }
+    .log-error   { color: var(--red); }
+    .log-warning { color: var(--yellow); }
+    .log-step    { color: var(--blue); font-weight: 700; border-top: 1px solid #1c2128; padding-top: 4px; margin-top: 2px; display: block; }
+
+    #log::-webkit-scrollbar { width: 4px; }
+    #log::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    /* ---- ATTACK PANEL ---- */
+    .attack-panel {
+      background: #1a1400;
+      border: 1px solid #3a2a08;
+      border-radius: var(--r);
+      padding: 12px 14px;
+    }
+
+    .attack-desc {
+      font-size: 0.78rem;
+      color: #a08030;
+      margin-bottom: 10px;
+      line-height: 1.55;
+    }
+
+    .attack-compare {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .cmp-box {
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 0.75rem;
+      line-height: 1.4;
+    }
+
+    .cmp-broken { background: rgba(248,81,73,0.07); border: 1px solid #3a1515; color: #c08080; }
+    .cmp-safe   { background: rgba(63,185,80,0.07);  border: 1px solid #1a3020; color: #60a870; }
+
+    .cmp-label { font-weight: 700; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; }
+    .cmp-broken .cmp-label { color: var(--red); }
+    .cmp-safe   .cmp-label { color: var(--green); }
+
+    /* ---- FAQ ---- */
+    .faq-section {
+      background: var(--surf);
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      padding: 16px 18px;
+      margin-bottom: 14px;
+    }
+
+    .faq-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px 20px;
+    }
+
+    .faq-item + .faq-item { }
+
+    .faq-q {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--blue);
+      margin-bottom: 4px;
+    }
+
+    .faq-a {
+      font-size: 0.78rem;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    /* ---- FOOTER ---- */
+    .page-footer {
+      text-align: center;
+      font-size: 0.75rem;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+    }
+
+    .page-footer strong { color: var(--text); }
+
+    @media (max-width: 900px) {
+      .grid-main, .grid-bottom { grid-template-columns: 1fr; }
+      .cards-grid { grid-template-columns: 1fr 1fr; }
     }
   </style>
 </head>
 <body>
 
-  <header>
-    <h1>🔐 MuSig2 Visual Lab</h1>
-    <p>Interactive simulation of the MuSig2 multi-signature protocol · 4 participants · Educational purposes</p>
+  <!-- HEADER -->
+  <header class="page-header">
+    <div class="hd-title">MuSig2 Visual Lab</div>
+    <div class="hd-sub">Multi-signature protocol demo &middot; p=10007, g=5 (toy group) &middot; Schnorr / BIP 327</div>
+    <div class="hd-pill">Cryptography Final Project</div>
   </header>
 
-  <!-- Message row -->
-  <div class="row">
-    <label for="msgInput">Message:</label>
-    <input id="msgInput" type="text" value="MuSig2 Demo" placeholder="Type a message…" />
+  <!-- MAIN GRID -->
+  <div class="grid-main">
+
+    <!-- LEFT: participant cards -->
+    <div class="col-left">
+      <div class="panel-label">Participants</div>
+      <div class="cards-grid">
+
+        <!-- Max -->
+        <div class="card card-blue" id="card-0">
+          <div class="card-header">
+            <div class="card-initial ci-blue">M</div>
+            <div class="card-name">Max</div>
+          </div>
+          <div class="cv"><span class="cl">pk</span>  <span class="cv-val vk ve" id="c0-X">loading</span></div>
+          <div class="cv"><span class="cl">R1</span>  <span class="cv-val ve"    id="c0-R1">round 1</span></div>
+          <div class="cv"><span class="cl">R2</span>  <span class="cv-val ve"    id="c0-R2">round 1</span></div>
+          <div class="cv"><span class="cl">si</span>  <span class="cv-val ve"    id="c0-s">round 2</span></div>
+        </div>
+
+        <!-- Lucie -->
+        <div class="card card-green" id="card-1">
+          <div class="card-header">
+            <div class="card-initial ci-green">L</div>
+            <div class="card-name">Lucie</div>
+          </div>
+          <div class="cv"><span class="cl">pk</span>  <span class="cv-val vk ve" id="c1-X">loading</span></div>
+          <div class="cv"><span class="cl">R1</span>  <span class="cv-val ve"    id="c1-R1">round 1</span></div>
+          <div class="cv"><span class="cl">R2</span>  <span class="cv-val ve"    id="c1-R2">round 1</span></div>
+          <div class="cv"><span class="cl">si</span>  <span class="cv-val ve"    id="c1-s">round 2</span></div>
+        </div>
+
+        <!-- Alicia -->
+        <div class="card card-purple" id="card-2">
+          <div class="card-header">
+            <div class="card-initial ci-purple">A</div>
+            <div class="card-name">Alicia</div>
+          </div>
+          <div class="cv"><span class="cl">pk</span>  <span class="cv-val vk ve" id="c2-X">loading</span></div>
+          <div class="cv"><span class="cl">R1</span>  <span class="cv-val ve"    id="c2-R1">round 1</span></div>
+          <div class="cv"><span class="cl">R2</span>  <span class="cv-val ve"    id="c2-R2">round 1</span></div>
+          <div class="cv"><span class="cl">si</span>  <span class="cv-val ve"    id="c2-s">round 2</span></div>
+        </div>
+
+        <!-- Rahul -->
+        <div class="card card-orange" id="card-3">
+          <div class="card-header">
+            <div class="card-initial ci-orange">R</div>
+            <div class="card-name">Rahul</div>
+          </div>
+          <div class="cv"><span class="cl">pk</span>  <span class="cv-val vk ve" id="c3-X">loading</span></div>
+          <div class="cv"><span class="cl">R1</span>  <span class="cv-val ve"    id="c3-R1">round 1</span></div>
+          <div class="cv"><span class="cl">R2</span>  <span class="cv-val ve"    id="c3-R2">round 1</span></div>
+          <div class="cv"><span class="cl">si</span>  <span class="cv-val ve"    id="c3-s">round 2</span></div>
+        </div>
+
+      </div><!-- /cards-grid -->
+    </div><!-- /col-left -->
+
+    <!-- RIGHT: controls -->
+    <div class="col-right">
+
+      <!-- Aggregate key -->
+      <div class="info-panel">
+        <div class="info-row">
+          <span class="info-label">Aggregate Key</span>
+          <span class="info-val" id="aggKey">...</span>
+        </div>
+        <div class="info-hint" style="margin-top:4px">X&#x303; = prod(Xi^ai) mod p &nbsp;&middot;&nbsp; binding prevents rogue key attacks</div>
+      </div>
+
+      <!-- Message -->
+      <div class="info-panel">
+        <div class="info-row">
+          <span class="info-label">Message</span>
+          <input id="msgInput" type="text" value="MuSig2 Demo" placeholder="Type message..."/>
+        </div>
+        <div class="info-hint" style="margin-top:4px">Change the message after signing to watch verification fail</div>
+      </div>
+
+      <!-- Progress -->
+      <div class="progress-wrap">
+        <div class="progress-labels">
+          <span>Start</span><span>Round 1</span><span>Round 2</span><span>Aggregated</span><span>Verified</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+      </div>
+
+      <!-- Step rows -->
+      <div class="steps-panel">
+        <div class="step-row active" id="step-row-1">
+          <div class="step-num">1</div>
+          <div class="step-info">
+            <div class="step-title">Round 1 — Nonce Generation</div>
+            <div class="step-desc">Each signer picks two random nonces and broadcasts R1, R2 commitments.</div>
+          </div>
+          <div class="step-action">
+            <button id="btn-round1" class="btn-g">Generate Nonces</button>
+          </div>
+        </div>
+
+        <div class="step-row locked" id="step-row-2">
+          <div class="step-num">2</div>
+          <div class="step-info">
+            <div class="step-title">Round 2 — Partial Sign</div>
+            <div class="step-desc">Binding coefficient b is computed; each signer produces partial signature si.</div>
+          </div>
+          <div class="step-action">
+            <button id="btn-round2" class="btn-b" disabled>Partial Sign</button>
+          </div>
+        </div>
+
+        <div class="step-row locked" id="step-row-3">
+          <div class="step-num">3</div>
+          <div class="step-info">
+            <div class="step-title">Aggregate Signature</div>
+            <div class="step-desc">s = sum(si) mod q. Final output: (R, s) standard Schnorr signature.</div>
+          </div>
+          <div class="step-action">
+            <button id="btn-agg" class="btn-p" disabled>Aggregate</button>
+          </div>
+        </div>
+      </div><!-- /steps-panel -->
+
+      <!-- Signature output -->
+      <div class="sig-panel">
+        <div class="panel-label" style="margin-bottom:6px">Final Signature (R, s)</div>
+        <div class="sig-row">
+          <span class="sig-label">R</span>
+          <span class="sig-val" id="sigR">-</span>
+        </div>
+        <div class="sig-row">
+          <span class="sig-label">s</span>
+          <span class="sig-val" id="sigS">-</span>
+        </div>
+      </div>
+
+      <!-- Action buttons -->
+      <div class="action-row">
+        <button id="btn-verify" class="btn-c" disabled>Verify Signature</button>
+        <button id="btn-reset"  class="btn-r">Reset</button>
+      </div>
+
+      <!-- Status badge -->
+      <div id="statusBadge"></div>
+
+    </div><!-- /col-right -->
+  </div><!-- /grid-main -->
+
+  <!-- BOTTOM GRID: log + attack -->
+  <div class="grid-bottom">
+
+    <div class="log-panel">
+      <div class="log-header-bar">
+        <div class="live-dot"></div>
+        Activity Log
+      </div>
+      <div id="log"></div>
+    </div>
+
+    <div class="attack-panel">
+      <div class="panel-label" style="color:#d29922;margin-bottom:6px">Security Demo</div>
+      <p class="attack-desc">
+        Demonstrates the Rogue Key Attack on naive key aggregation, then shows
+        how MuSig2 binding coefficients defeat it. The log panel shows each step.
+      </p>
+      <div class="attack-compare">
+        <div class="cmp-box cmp-broken">
+          <div class="cmp-label">Naive (broken)</div>
+          Rahul crafts X2 = T * X1^-1 so X1 * X2 = T. He controls the aggregate key.
+        </div>
+        <div class="cmp-box cmp-safe">
+          <div class="cmp-label">MuSig2 (safe)</div>
+          Binding coefficients ai = H(L, Xi) make rogue key choice circular, infeasible.
+        </div>
+      </div>
+      <button id="btn-attack" class="btn-y">Run Attack Demo</button>
+    </div>
+
+  </div><!-- /grid-bottom -->
+
+  <!-- FAQ -->
+  <div class="faq-section">
+    <div class="panel-label" style="margin-bottom:12px">Frequently Asked Questions</div>
+    <div class="faq-grid">
+
+      <div class="faq-item">
+        <div class="faq-q">What is a multi-signature?</div>
+        <div class="faq-a">Multiple parties jointly produce one Schnorr signature (R, s). The result is the same size and format as a single-signer signature. Verifiers cannot tell how many people signed.</div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-q">Why can't we simply add keys together?</div>
+        <div class="faq-a">Naive addition allows the Rogue Key Attack. An attacker sets their key to X2 = T * X1^-1, so the product equals any target T they choose. MuSig2 binding coefficients break this algebraically.</div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-q">Who invented MuSig2?</div>
+        <div class="faq-a">Nick, Ruffing, and Seurin (2021), published as IACR ePrint 2020/1261. Now standardised as Bitcoin BIP 327, deployed on the Bitcoin mainnet via Tapscript.</div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-q">Why two rounds instead of one?</div>
+        <div class="faq-a">A single round is vulnerable to Wagner's concurrent session attack. Round 1 locks in nonce commitments before the binding coefficient b is computed, preventing an attacker from steering nonces toward a forgery.</div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-q">Where is MuSig2 used today?</div>
+        <div class="faq-a">Bitcoin mainnet (Tapscript), Lightning Network channels, Taproot multisig wallets, and hardware wallet firmware. It is the reference standard for n-of-n multi-party Schnorr signing.</div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-q">What does verification actually check?</div>
+        <div class="faq-a">g^s = R * X_tilde^e (mod p), where e = H(R, X_tilde, message). If the message changes even one character, e changes and the equation fails, proving message binding.</div>
+      </div>
+
+    </div><!-- /faq-grid -->
+  </div><!-- /faq-section -->
+
+  <!-- FOOTER -->
+  <div class="page-footer">
+    <strong>MuSig2 Visual Lab</strong> &nbsp;&middot;&nbsp;
+    Max &middot; Lucie &middot; Alicia &middot; Rahul &nbsp;&middot;&nbsp;
+    <a href="https://musig2visuallab.vercel.app/" target="_blank" style="color:var(--blue);text-decoration:none;">musig2visuallab.vercel.app</a> &nbsp;&middot;&nbsp;
+    <a href="https://github.com/srahul04/MuSig2-Visual-Lab" target="_blank" style="color:var(--blue);text-decoration:none;">github.com/srahul04/MuSig2-Visual-Lab</a>
+    &nbsp;&middot;&nbsp; Based on Nick, Ruffing &amp; Seurin (2021)
   </div>
-
-  <!-- Aggregated key row -->
-  <div class="row">
-    <label>Aggregated Key X̃:</label>
-    <span id="aggKey" class="value">—</span>
-  </div>
-
-  <!-- Participant cards -->
-  <p class="section-title">Participants</p>
-  <div class="cards-row" id="cardsRow">
-    <!-- cards injected by JS -->
-  </div>
-
-  <!-- Button row -->
-  <div class="btn-row">
-    <button id="btn-round1">Round 1: Generate Nonces</button>
-    <button id="btn-round2" disabled>Round 2: Partial Sign</button>
-    <button id="btn-agg"    disabled>Aggregate Signature</button>
-    <button id="btn-verify" disabled>Verify Signature</button>
-    <button id="btn-attack">⚠ Try Rogue Key Attack</button>
-    <button id="btn-reset">↺ Reset</button>
-  </div>
-
-  <!-- Signature display -->
-  <div class="sig-row">
-    <span class="sig-label">Final Signature:</span>
-    R = <span id="sigR">—</span>
-    &nbsp;&nbsp;
-    s = <span id="sigS">—</span>
-  </div>
-
-  <!-- Status badge -->
-  <div id="statusBadge"></div>
-
-  <!-- Step log -->
-  <p class="section-title">Step Log</p>
-  <div id="log"></div>
 
   <script src="sim.js"></script>
 </body>
