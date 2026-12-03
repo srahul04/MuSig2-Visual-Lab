@@ -497,15 +497,118 @@
       .grid-main, .grid-bottom { grid-template-columns: 1fr; }
       .cards-grid { grid-template-columns: 1fr 1fr; }
     }
+
+    /* ---- HEADER LINKS & MATH FORMULAS ---- */
+    .hd-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .hd-link {
+      font-size: 0.74rem; font-weight: 700; color: var(--blue);
+      text-decoration: none; border: 1px solid var(--border);
+      background: var(--surf2); border-radius: 6px; padding: 4px 10px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .hd-link:hover { border-color: var(--blue); background: #1a2d4a; }
+    .hd-link-accent { color: var(--purple); border-color: #3d2466; }
+    .hd-link-accent:hover { border-color: var(--purple); background: #2d1f4a; }
+
+    .math {
+      font-family: 'Cambria Math', 'Times New Roman', Georgia, serif;
+      font-size: 1.05em;
+      color: var(--text);
+      background: rgba(56, 139, 253, 0.08);
+      border: 1px solid rgba(56, 139, 253, 0.22);
+      border-radius: 4px;
+      padding: 1px 6px;
+      white-space: nowrap;
+      display: inline-block;
+    }
+    .math sup, .math sub { font-size: 0.75em; line-height: 0; }
+
+    /* ---- INTRO / LOADING OVERLAY ---- */
+    #introOverlay {
+      position: fixed; inset: 0; z-index: 9999;
+      background: rgba(10, 14, 23, 0.96);
+      backdrop-filter: blur(8px);
+      display: flex; align-items: center; justify-content: center;
+      padding: 20px;
+      transition: opacity 0.35s ease;
+    }
+    #introOverlay.hidden { opacity: 0; pointer-events: none; }
+    .intro-card {
+      background: var(--surf); border: 1px solid var(--border);
+      border-top: 3px solid var(--blue);
+      border-radius: 12px; padding: 28px 32px;
+      max-width: 520px; width: 100%;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+    }
+    .intro-title { font-size: 1.45rem; font-weight: 800; margin-bottom: 6px; }
+    .intro-sub { font-size: 0.86rem; color: var(--muted); margin-bottom: 18px; }
+    .intro-loader { display: flex; flex-direction: column; gap: 10px; }
+    .spinner-row { display: flex; align-items: center; gap: 12px; font-size: 0.88rem; color: var(--blue); font-weight: 600; }
+    .spinner {
+      width: 20px; height: 20px; border-radius: 50%;
+      border: 2.5px solid #1a2d4a; border-top-color: var(--blue);
+      animation: spin 0.75s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .intro-form { display: none; flex-direction: column; gap: 12px; }
+    .intro-form.ready { display: flex; }
+    .intro-input {
+      width: 100%; background: var(--bg); border: 1px solid var(--blue);
+      border-radius: 8px; color: var(--text); padding: 10px 14px;
+      font-size: 0.98rem; font-family: inherit; outline: none;
+    }
+    .intro-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    .chip-btn {
+      background: var(--surf2); color: var(--muted); border: 1px solid var(--border);
+      border-radius: 20px; padding: 4px 10px; font-size: 0.74rem; font-weight: 600;
+      cursor: pointer;
+    }
+    .chip-btn:hover { color: var(--text); border-color: var(--blue); }
+    .intro-actions { display: flex; gap: 10px; align-items: center; margin-top: 4px; }
   </style>
 </head>
 <body>
 
+  <!-- LOADING & INTERACTIVE LAUNCH OVERLAY -->
+  <div id="introOverlay">
+    <div class="intro-card">
+      <div class="intro-title">MuSig2 Visual Lab</div>
+      <div class="intro-sub">Interactive Multi-Signature Protocol Simulation (BIP 327 &middot; p = 10007, q = 5003, g = 25)</div>
+
+      <div class="intro-loader" id="introLoader">
+        <div class="spinner-row">
+          <div class="spinner"></div>
+          <span>Initializing prime-order subgroup and deriving signer keys...</span>
+        </div>
+      </div>
+
+      <div class="intro-form" id="introForm">
+        <label for="introMsgInput" style="font-size:0.82rem;font-weight:700;color:var(--text);">
+          Audience Prompt: Enter a message for all 4 signers to sign
+        </label>
+        <input id="introMsgInput" class="intro-input" type="text" value="MuSig2 Live Demo" placeholder="Type any message from the audience..."/>
+        <div class="intro-chips">
+          <button type="button" class="chip-btn" data-msg="Approve $1000 Transfer">Approve $1000 Transfer</button>
+          <button type="button" class="chip-btn" data-msg="Cryptography Final Project">Cryptography Final Project</button>
+          <button type="button" class="chip-btn" data-msg="BIP 327 Schnorr Test">BIP 327 Schnorr Test</button>
+        </div>
+        <div class="intro-actions">
+          <button id="btn-launch" class="btn-b" style="flex:1;padding:10px 16px;font-size:0.9rem;">Launch Simulation</button>
+          <a href="custom.html" class="hd-link hd-link-accent" style="padding:9px 14px;">Custom Params</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- HEADER -->
   <header class="page-header">
     <div class="hd-title">MuSig2 Visual Lab</div>
-    <div class="hd-sub">Multi-signature protocol demo &middot; p=10007, g=25, q=5003 (prime-order subgroup) &middot; Schnorr / BIP 327</div>
-    <div class="hd-pill">Cryptography Final Project</div>
+    <div class="hd-sub">Multi-signature protocol demo &middot; <span class="math">p = 10007, q = 5003, g = 25</span> &middot; Schnorr / BIP 327</div>
+    <div class="hd-actions">
+      <a href="custom.html" class="hd-link hd-link-accent">Custom Params Lab</a>
+      <a href="2020-1261.pdf" target="_blank" class="hd-link">Research Paper (PDF)</a>
+      <div class="hd-pill">Cryptography Final Project</div>
+    </div>
   </header>
 
   <!-- MAIN GRID -->
@@ -576,7 +679,7 @@
           <span class="info-label">Aggregate Key</span>
           <span class="info-val" id="aggKey">...</span>
         </div>
-        <div class="info-hint" style="margin-top:4px">X&#x303; = prod(Xi^ai) mod p &nbsp;&middot;&nbsp; binding prevents rogue key attacks</div>
+        <div class="info-hint" style="margin-top:6px"><span class="math">X&#x0303; = &prod; X<sub>i</sub><sup>a<sub>i</sub></sup> mod p</span> &nbsp;&middot;&nbsp; binding prevents rogue key attacks</div>
       </div>
 
       <!-- Message -->
@@ -626,7 +729,7 @@
           <div class="step-num">3</div>
           <div class="step-info">
             <div class="step-title">Aggregate Signature</div>
-            <div class="step-desc">s = sum(si) mod q. Final output: (R, s) standard Schnorr signature.</div>
+            <div class="step-desc"><span class="math">s = &sum; s<sub>i</sub> mod q</span> &nbsp;&middot;&nbsp; Final output: <span class="math">(R, s)</span> standard Schnorr signature.</div>
           </div>
           <div class="step-action">
             <button id="btn-agg" class="btn-p" disabled>Aggregate</button>
@@ -679,11 +782,11 @@
       <div class="attack-compare">
         <div class="cmp-box cmp-broken">
           <div class="cmp-label">Naive (broken)</div>
-          Rahul crafts X2 = T * X1^-1 so X1 * X2 = T. He controls the aggregate key.
+          Rahul crafts <span class="math">X<sub>2</sub> = T &middot; X<sub>1</sub><sup>&minus;1</sup></span> so <span class="math">X<sub>1</sub> &middot; X<sub>2</sub> = T</span>. He controls the aggregate key.
         </div>
         <div class="cmp-box cmp-safe">
           <div class="cmp-label">MuSig2 (safe)</div>
-          Binding coefficients ai = H(L, Xi) make rogue key choice circular, infeasible.
+          Binding coefficients <span class="math">a<sub>i</sub> = H(L, X<sub>i</sub>)</span> make rogue key choice circular, infeasible.
         </div>
       </div>
       <button id="btn-attack" class="btn-y">Run Attack Demo</button>
@@ -703,7 +806,7 @@
 
       <div class="faq-item">
         <div class="faq-q">Why can't we simply add keys together?</div>
-        <div class="faq-a">Naive addition allows the Rogue Key Attack. An attacker sets their key to X2 = T * X1^-1, so the product equals any target T they choose. MuSig2 binding coefficients break this algebraically.</div>
+        <div class="faq-a">Naive addition allows the Rogue Key Attack. An attacker sets <span class="math">X<sub>2</sub> = T &middot; X<sub>1</sub><sup>&minus;1</sup></span>, so the product equals any target <span class="math">T</span>. MuSig2 binding coefficients break this algebraically.</div>
       </div>
 
       <div class="faq-item">
@@ -723,7 +826,7 @@
 
       <div class="faq-item">
         <div class="faq-q">What does verification actually check?</div>
-        <div class="faq-a">g^s = R * X_tilde^e (mod p), where e = H(R, X_tilde, message). If the message changes even one character, e changes and the equation fails, proving message binding.</div>
+        <div class="faq-a"><span class="math">g<sup>s</sup> &equiv; R &middot; X&#x0303;<sup>e</sup> (mod p)</span>, where <span class="math">e = H(R, X&#x0303;, m)</span>. If the message changes even one character, <span class="math">e</span> changes and verification fails.</div>
       </div>
 
     </div><!-- /faq-grid -->

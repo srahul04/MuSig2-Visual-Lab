@@ -120,11 +120,10 @@ const PHASE_PCT = { INIT: 0, ROUND1: 25, ROUND2: 50, AGGREGATED: 75, VERIFIED: 1
    UI HELPERS
    ═══════════════════════════════════════════════════════════ */
 
-/** Format BigInt as hex string with 0x prefix, truncated if >6 hex digits. */
+/** Format BigInt as decimal + short hex for projector clarity. */
 function fmt(val) {
   if (val === null || val === undefined) return '—';
-  const hex = val.toString(16).toUpperCase();
-  return '0x' + (hex.length > 6 ? hex.slice(0, 6) + '…' : hex.padStart(4, '0'));
+  return `${val.toString()} (0x${val.toString(16).toUpperCase()})`;
 }
 
 /** Append a line to the activity log. Pass '' for a blank spacer line. */
@@ -300,7 +299,7 @@ async function initKeys() {
 
     // Update aggregate key display
     const aggEl = document.getElementById('aggKey');
-    if (aggEl) aggEl.textContent = '0x' + STATE.X_tilde.toString(16).toUpperCase();
+    if (aggEl) aggEl.textContent = fmt(STATE.X_tilde);
 
     renderCards();
     updateButtons();
@@ -454,11 +453,11 @@ async function aggregateSig() {
     const sigR = document.getElementById('sigR');
     const sigS = document.getElementById('sigS');
     if (sigR) {
-      sigR.textContent = '0x' + STATE.signature.R.toString(16).toUpperCase();
+      sigR.textContent = fmt(STATE.signature.R);
       sigR.classList.add('has-value');
     }
     if (sigS) {
-      sigS.textContent = '0x' + STATE.signature.s.toString(16).toUpperCase();
+      sigS.textContent = fmt(STATE.signature.s);
       sigS.classList.add('has-value');
     }
 
@@ -648,6 +647,43 @@ const safe = fn => async () => {
 document.addEventListener('DOMContentLoaded', async () => {
   // Boot — initialise keys on page load
   await safe(initKeys)();
+
+  // Intro loading -> interactive audience message prompt
+  const overlay = document.getElementById('introOverlay');
+  const loader  = document.getElementById('introLoader');
+  const form    = document.getElementById('introForm');
+  const introIn = document.getElementById('introMsgInput');
+  if (overlay && loader && form) {
+    setTimeout(() => {
+      loader.style.display = 'none';
+      form.classList.add('ready');
+      if (introIn) introIn.focus();
+    }, 850);
+
+    document.querySelectorAll('.chip-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (introIn) introIn.value = btn.dataset.msg || '';
+      });
+    });
+
+    const launchDemo = () => {
+      const chosen = (introIn ? introIn.value.trim() : '') || 'MuSig2 Demo';
+      const mainIn = document.getElementById('msgInput');
+      if (mainIn) mainIn.value = chosen;
+      STATE.message = chosen;
+      log(`Session message set by viewer: "${chosen}"`, 'info');
+      overlay.classList.add('hidden');
+      setTimeout(() => { overlay.style.display = 'none'; }, 350);
+    };
+
+    const launchBtn = document.getElementById('btn-launch');
+    if (launchBtn) launchBtn.addEventListener('click', launchDemo);
+    if (introIn) {
+      introIn.addEventListener('keydown', e => {
+        if (e.key === 'Enter') launchDemo();
+      });
+    }
+  }
 
   // Wire up buttons
   document.getElementById('btn-round1').addEventListener('click', safe(round1));

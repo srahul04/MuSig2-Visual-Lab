@@ -229,7 +229,7 @@ g^s = g^( sum(s_i) )
 
 | Standard / Paper | URL |
 |---|---|
-| **MuSig2 Paper** — Nick, Ruffing, Seurin (2021). *MuSig2: Simple Two-Round Schnorr Multi-Signatures.* IACR ePrint 2020/1261. | https://eprint.iacr.org/2020/1261 |
+| **MuSig2 Paper (Local PDF)** — Nick, Ruffing, Seurin (2021). *MuSig2: Simple Two-Round Schnorr Multi-Signatures.* | [2020-1261.pdf](./2020-1261.pdf) / https://eprint.iacr.org/2020/1261 |
 | **BIP 327** — Bitcoin Improvement Proposal: MuSig2 for BIP340-compatible Multi-Signatures | https://github.com/bitcoin/bips/blob/master/bip-0327.mediawiki |
 | **BIP 340** — Schnorr Signatures for secp256k1 | https://github.com/bitcoin/bips/blob/master/bip-0340.mediawiki |
 | **FROST** — Komlo & Goldberg (2020). Flexible Round-Optimized Schnorr Threshold Signatures. | https://eprint.iacr.org/2020/852 |

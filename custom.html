@@ -135,7 +135,10 @@
   <header class="page-header">
     <div class="hd-title">MuSig2 Custom Parameters Lab</div>
     <div class="hd-sub">Test any prime-order subgroup (p, q, g) and custom private keys &middot; Active: <strong id="groupSummary">p=10007, q=5003, g=25</strong></div>
-    <a class="hd-link" href="index.html">Back to Standard Lab</a>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <a class="hd-link" href="2020-1261.pdf" target="_blank">Paper (PDF)</a>
+      <a class="hd-link" href="index.html">Back to Standard Lab</a>
+    </div>
   </header>
 
   <!-- CUSTOM GROUP & KEY CONFIG -->
@@ -161,7 +164,7 @@
         <input id="in-q" type="text" value="5003" style="width:110px"/>
       </div>
       <div class="field">
-        <label for="in-g">Generator g (g^q mod p = 1)</label>
+        <label for="in-g">Generator g (g<sup>q</sup> mod p = 1)</label>
         <input id="in-g" type="text" value="25" style="width:120px"/>
       </div>
       <button id="btn-find-g" class="btn-r">Auto-Find g</button>
