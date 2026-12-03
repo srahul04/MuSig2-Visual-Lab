@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>MuSig2 Custom Parameters Lab</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0a0e17; --surf: #161b22; --surf2: #1c2128; --border: #30363d;
+      --text: #e6edf3; --muted: #8b949e; --blue: #388bfd; --green: #3fb950;
+      --red: #f85149; --yellow: #d29922; --purple: #bc8cff; --r: 8px;
+    }
+    body {
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      font-size: 14px; line-height: 1.5; padding: 16px 20px 40px;
+      max-width: 1400px; margin: 0 auto;
+    }
+    .page-header {
+      display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+      padding: 12px 18px; background: var(--surf); border: 1px solid var(--border);
+      border-radius: var(--r); margin-bottom: 14px; border-top: 3px solid var(--purple);
+    }
+    .hd-title { font-size: 1.2rem; font-weight: 800; }
+    .hd-sub { font-size: 0.8rem; color: var(--muted); flex: 1; }
+    .hd-link {
+      font-size: 0.78rem; font-weight: 700; color: var(--blue);
+      text-decoration: none; border: 1px solid var(--border);
+      padding: 5px 12px; border-radius: 6px; background: var(--surf2);
+    }
+    .hd-link:hover { border-color: var(--blue); }
+
+    .config-panel {
+      background: var(--surf); border: 1px solid var(--border);
+      border-radius: var(--r); padding: 12px 16px; margin-bottom: 14px;
+    }
+    .panel-label {
+      font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--muted); font-weight: 700; margin-bottom: 8px;
+    }
+    .config-row {
+      display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end;
+    }
+    .field { display: flex; flex-direction: column; gap: 3px; }
+    .field label { font-size: 0.7rem; color: var(--muted); font-weight: 600; }
+    input, select {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+      color: var(--text); padding: 6px 10px; font-size: 0.85rem; font-family: inherit; outline: none;
+    }
+    input:focus, select:focus { border-color: var(--blue); }
+    .keys-row {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px;
+      padding-top: 10px; border-top: 1px solid var(--surf2);
+    }
+
+    .grid-main { display: grid; grid-template-columns: 1fr 370px; gap: 14px; margin-bottom: 14px; align-items: start; }
+    .cards-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .card { background: var(--surf); border: 1px solid var(--border); border-radius: var(--r); padding: 12px 14px; }
+    .card-blue { border-left: 3px solid #1f6feb; }
+    .card-green { border-left: 3px solid #238636; }
+    .card-purple { border-left: 3px solid #6e40c9; }
+    .card-orange { border-left: 3px solid #9e6a03; }
+    .card-name { font-weight: 700; font-size: 0.95rem; margin-bottom: 8px; }
+    .cv { display: flex; align-items: center; gap: 8px; padding: 3px 0; border-bottom: 1px solid var(--surf2); }
+    .cv:last-child { border-bottom: none; }
+    .cl { font-size: 0.65rem; color: var(--muted); text-transform: uppercase; width: 24px; flex-shrink: 0; font-weight: 700; }
+    .cv-val { font-family: 'Courier New', monospace; font-size: 0.78rem; flex: 1; word-break: break-all; }
+    .vk { color: var(--blue); } .vn { color: var(--green); } .vs { color: var(--purple); }
+    .ve { color: #484f58; font-style: italic; font-size: 0.72rem; }
+
+    .col-right { display: flex; flex-direction: column; gap: 10px; }
+    .info-panel { background: var(--surf); border: 1px solid var(--border); border-radius: var(--r); padding: 10px 14px; }
+    .info-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .info-val { font-family: 'Courier New', monospace; font-size: 0.92rem; font-weight: 700; color: var(--blue); }
+
+    .progress-wrap { background: var(--surf); border: 1px solid var(--border); border-radius: var(--r); padding: 8px 14px; }
+    .progress-labels { display: flex; justify-content: space-between; font-size: 0.65rem; color: var(--muted); margin-bottom: 5px; }
+    .progress-bar { height: 4px; background: var(--surf2); border-radius: 2px; overflow: hidden; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, var(--purple), var(--green)); width: 0%; transition: width 0.3s; }
+
+    .steps-panel { background: var(--surf); border: 1px solid var(--border); border-radius: var(--r); overflow: hidden; }
+    .step-row { display: flex; align-items: center; border-bottom: 1px solid var(--border); }
+    .step-row:last-child { border-bottom: none; }
+    .step-row.active { background: #0d1829; }
+    .step-row.done { opacity: 0.65; }
+    .step-row.locked { opacity: 0.4; }
+    .step-num { width: 34px; min-height: 48px; display: flex; align-items: center; justify-content: center; font-weight: 800; background: var(--surf2); border-right: 1px solid var(--border); color: var(--muted); }
+    .step-row.active .step-num { color: var(--blue); }
+    .step-row.done .step-num { color: var(--green); }
+    .step-info { flex: 1; padding: 8px 10px; }
+    .step-title { font-weight: 700; font-size: 0.84rem; }
+    .step-desc { font-size: 0.74rem; color: var(--muted); }
+    .step-action { padding: 8px 10px; border-left: 1px solid var(--border); }
+
+    button {
+      border: none; border-radius: 6px; cursor: pointer; font-size: 0.8rem; font-weight: 700;
+      font-family: inherit; padding: 7px 12px; white-space: nowrap;
+    }
+    button:disabled { opacity: 0.3; cursor: not-allowed; }
+    .btn-g { background: #238636; color: #fff; }
+    .btn-b { background: #1f6feb; color: #fff; }
+    .btn-p { background: #6e40c9; color: #fff; }
+    .btn-c { background: var(--blue); color: #fff; }
+    .btn-y { background: #9e6a03; color: #fff; border: 1px solid var(--yellow); }
+    .btn-r { background: var(--surf2); color: var(--text); border: 1px solid var(--border); }
+
+    .sig-panel { background: var(--surf); border: 1px solid var(--border); border-radius: var(--r); padding: 10px 14px; }
+    .sig-row { display: flex; gap: 10px; padding: 3px 0; }
+    .sig-label { width: 24px; font-weight: 700; color: var(--muted); font-size: 0.75rem; }
+    .sig-val { font-family: 'Courier New', monospace; font-size: 0.82rem; color: var(--blue); word-break: break-all; }
+
+    #statusBadge { display: none; text-align: center; padding: 10px 14px; border-radius: var(--r); border: 1px solid transparent; font-weight: 700; }
+    #statusBadge.status-success { background: #0d2419; border-color: var(--green); color: var(--green); }
+    #statusBadge.status-error   { background: #2a0f0f; border-color: var(--red);   color: var(--red);   }
+    #statusBadge.status-warning { background: #2a200f; border-color: var(--yellow);color: var(--yellow);}
+    .badge-title { font-size: 1rem; font-weight: 800; }
+    .badge-desc { font-size: 0.78rem; font-weight: 400; color: var(--muted); margin-top: 2px; }
+
+    .log-panel { background: #010409; border: 1px solid var(--border); border-radius: var(--r); overflow: hidden; }
+    .log-header-bar { background: var(--surf); padding: 6px 12px; font-size: 0.68rem; font-weight: 700; color: var(--muted); text-transform: uppercase; border-bottom: 1px solid var(--border); }
+    #log { padding: 8px 12px; max-height: 180px; overflow-y: auto; font-family: 'Courier New', monospace; font-size: 0.76rem; line-height: 1.55; }
+    .log-info { color: var(--muted); } .log-success { color: var(--green); }
+    .log-error { color: var(--red); } .log-warning { color: var(--yellow); }
+    .log-step { color: var(--blue); font-weight: 700; border-top: 1px solid #1c2128; padding-top: 4px; margin-top: 2px; }
+
+    @media (max-width: 900px) {
+      .grid-main { grid-template-columns: 1fr; }
+      .keys-row { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="page-header">
+    <div class="hd-title">MuSig2 Custom Parameters Lab</div>
+    <div class="hd-sub">Test any prime-order subgroup (p, q, g) and custom private keys &middot; Active: <strong id="groupSummary">p=10007, q=5003, g=25</strong></div>
+    <a class="hd-link" href="index.html">Back to Standard Lab</a>
+  </header>
+
+  <!-- CUSTOM GROUP & KEY CONFIG -->
+  <section class="config-panel">
+    <div class="panel-label">Group Parameters &amp; Optional Private Keys</div>
+    <div class="config-row">
+      <div class="field">
+        <label for="presetSelect">Safe-Prime Presets</label>
+        <select id="presetSelect">
+          <option value="10007,5003,25">p=10007, q=5003, g=25 (14-bit)</option>
+          <option value="2039,1019,4">p=2039, q=1019, g=4 (11-bit)</option>
+          <option value="167,83,4">p=167, q=83, g=4 (8-bit)</option>
+          <option value="47,23,2">p=47, q=23, g=2 (6-bit)</option>
+          <option value="23,11,2">p=23, q=11, g=2 (5-bit whiteboard)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="in-p">Prime p</label>
+        <input id="in-p" type="text" value="10007" style="width:110px"/>
+      </div>
+      <div class="field">
+        <label for="in-q">Subgroup Order q</label>
+        <input id="in-q" type="text" value="5003" style="width:110px"/>
+      </div>
+      <div class="field">
+        <label for="in-g">Generator g (g^q mod p = 1)</label>
+        <input id="in-g" type="text" value="25" style="width:120px"/>
+      </div>
+      <button id="btn-find-g" class="btn-r">Auto-Find g</button>
+      <button id="btn-apply" class="btn-p">Apply &amp; Init Keys</button>
+    </div>
+
+    <div class="keys-row">
+      <div class="field"><label for="in-x0">Max private key x1 (optional)</label><input id="in-x0" type="text" placeholder="Auto from seed"/></div>
+      <div class="field"><label for="in-x1">Lucie private key x2 (optional)</label><input id="in-x1" type="text" placeholder="Auto from seed"/></div>
+      <div class="field"><label for="in-x2">Alicia private key x3 (optional)</label><input id="in-x2" type="text" placeholder="Auto from seed"/></div>
+      <div class="field"><label for="in-x3">Rahul private key x4 (optional)</label><input id="in-x3" type="text" placeholder="Auto from seed"/></div>
+    </div>
+  </section>
+
+  <!-- MAIN GRID -->
+  <div class="grid-main">
+    <div>
+      <div class="panel-label">Participants (Decimal + Hex)</div>
+      <div class="cards-grid">
+        <div class="card card-blue"><div class="card-name">Max</div>
+          <div class="cv"><span class="cl">sk</span><span class="cv-val vk" id="c0-x">-</span></div>
+          <div class="cv"><span class="cl">pk</span><span class="cv-val vk" id="c0-X">-</span></div>
+          <div class="cv"><span class="cl">R1</span><span class="cv-val ve" id="c0-R1">round 1</span></div>
+          <div class="cv"><span class="cl">R2</span><span class="cv-val ve" id="c0-R2">round 1</span></div>
+          <div class="cv"><span class="cl">si</span><span class="cv-val ve" id="c0-s">round 2</span></div>
+        </div>
+        <div class="card card-green"><div class="card-name">Lucie</div>
+          <div class="cv"><span class="cl">sk</span><span class="cv-val vk" id="c1-x">-</span></div>
+          <div class="cv"><span class="cl">pk</span><span class="cv-val vk" id="c1-X">-</span></div>
+          <div class="cv"><span class="cl">R1</span><span class="cv-val ve" id="c1-R1">round 1</span></div>
+          <div class="cv"><span class="cl">R2</span><span class="cv-val ve" id="c1-R2">round 1</span></div>
+          <div class="cv"><span class="cl">si</span><span class="cv-val ve" id="c1-s">round 2</span></div>
+        </div>
+        <div class="card card-purple"><div class="card-name">Alicia</div>
+          <div class="cv"><span class="cl">sk</span><span class="cv-val vk" id="c2-x">-</span></div>
+          <div class="cv"><span class="cl">pk</span><span class="cv-val vk" id="c2-X">-</span></div>
+          <div class="cv"><span class="cl">R1</span><span class="cv-val ve" id="c2-R1">round 1</span></div>
+          <div class="cv"><span class="cl">R2</span><span class="cv-val ve" id="c2-R2">round 1</span></div>
+          <div class="cv"><span class="cl">si</span><span class="cv-val ve" id="c2-s">round 2</span></div>
+        </div>
+        <div class="card card-orange"><div class="card-name">Rahul</div>
+          <div class="cv"><span class="cl">sk</span><span class="cv-val vk" id="c3-x">-</span></div>
+          <div class="cv"><span class="cl">pk</span><span class="cv-val vk" id="c3-X">-</span></div>
+          <div class="cv"><span class="cl">R1</span><span class="cv-val ve" id="c3-R1">round 1</span></div>
+          <div class="cv"><span class="cl">R2</span><span class="cv-val ve" id="c3-R2">round 1</span></div>
+          <div class="cv"><span class="cl">si</span><span class="cv-val ve" id="c3-s">round 2</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-right">
+      <div class="info-panel">
+        <div class="info-row"><span class="panel-label" style="margin:0">Aggregate Key</span><span class="info-val" id="aggKey">-</span></div>
+      </div>
+      <div class="info-panel">
+        <div class="info-row"><span class="panel-label" style="margin:0">Message</span><input id="msgInput" type="text" value="MuSig2 Custom Demo" style="flex:1"/></div>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-labels"><span>Init</span><span>R1</span><span>R2</span><span>Agg</span><span>Verify</span></div>
+        <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+      </div>
+      <div class="steps-panel">
+        <div class="step-row active" id="step-row-1"><div class="step-num">1</div><div class="step-info"><div class="step-title">Round 1: Nonces</div><div class="step-desc">Generate CSPRNG nonces mod q</div></div><div class="step-action"><button id="btn-round1" class="btn-g">Generate</button></div></div>
+        <div class="step-row locked" id="step-row-2"><div class="step-num">2</div><div class="step-info"><div class="step-title">Round 2: Partial Sign</div><div class="step-desc">Compute b, R, e, and si mod q</div></div><div class="step-action"><button id="btn-round2" class="btn-b" disabled>Sign</button></div></div>
+        <div class="step-row locked" id="step-row-3"><div class="step-num">3</div><div class="step-info"><div class="step-title">Aggregate</div><div class="step-desc">Combine s = sum(si) mod q</div></div><div class="step-action"><button id="btn-agg" class="btn-p" disabled>Aggregate</button></div></div>
+      </div>
+      <div class="sig-panel">
+        <div class="panel-label">Final Signature (R, s)</div>
+        <div class="sig-row"><span class="sig-label">R</span><span class="sig-val" id="sigR">-</span></div>
+        <div class="sig-row"><span class="sig-label">s</span><span class="sig-val" id="sigS">-</span></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button id="btn-verify" class="btn-c" disabled>Verify</button>
+        <button id="btn-attack" class="btn-y">Attack Demo</button>
+        <button id="btn-reset" class="btn-r">Reset</button>
+      </div>
+      <div id="statusBadge"></div>
+    </div>
+  </div>
+
+  <div class="log-panel">
+    <div class="log-header-bar">Custom Simulation Log</div>
+    <div id="log"></div>
+  </div>
+
+  <script src="custom_sim.js"></script>
+</body>
+</html>
