@@ -121,9 +121,9 @@ python attack_demo.py
 ### Group Parameters (toy group for readability)
 
 ```
-p = 10007   Field prime (14-bit — intentionally tiny)
-g = 5       Generator of the cyclic group
-q = 5003    Subgroup order  (q ≈ p/2)
+p = 10007   Safe prime (2 * 5003 + 1, 14-bit — intentionally tiny)
+g = 25      Generator of the prime-order subgroup (25^5003 mod 10007 == 1)
+q = 5003    Prime subgroup order
 H           SHA-256 → int mod q  (models a random oracle)
 ```
 
@@ -298,7 +298,7 @@ Knowing a2 requires X2_rogue to be fixed first.
 > **This project is for education only.**
 >
 > - Prime group uses **p = 10007** — a 14-bit number. Real implementations use 256-bit (secp256k1). The toy group can be broken in milliseconds.
-> - Nonces in `sim.js` use `Math.random()` — **not a CSPRNG**. `musig2_sim.py` uses `secrets.randbelow()` which is safer but still not production-grade.
+> - Nonces in `sim.js` use `crypto.getRandomValues()` and `musig2_sim.py` uses `secrets.randbelow()`, but the tiny 14-bit group order is for education only.
 > - **No constant-time operations** — vulnerable to timing side-channel attacks.
 > - No serialisation hardening, no input validation beyond basic range checks.
 >

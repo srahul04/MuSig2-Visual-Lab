@@ -1,7 +1,7 @@
 """
 musig2_sim.py — MuSig2 Multi-Signature Educational Simulation
 Pure Python, stdlib only. Small prime group for pedagogy.
-Group: p=10007, g=5, q=5003
+Group: p=10007, g=25, q=5003
 """
 
 import hashlib
@@ -13,8 +13,8 @@ import json
 # ---------------------------------------------------------------------------
 
 def group_params():
-    """Return (p, g, q) — small prime group for pedagogy."""
-    return (10007, 5, 5003)
+    """Return (p, g, q) — small safe-prime subgroup for pedagogy (25^5003 mod 10007 == 1)."""
+    return (10007, 25, 5003)
 
 p, g, q = group_params()
 

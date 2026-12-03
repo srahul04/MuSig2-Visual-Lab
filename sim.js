@@ -7,8 +7,8 @@
 
 'use strict';
 
-/* ── Group parameters (toy prime group for pedagogy) ── */
-const p = 10007n, g = 5n, q = 5003n;
+/* ── Group parameters (safe prime p=2q+1, prime-order subgroup q, generator g=25) ── */
+const p = 10007n, g = 25n, q = 5003n;
 
 /* ── Signer roster — order matches the 4 cards in HTML ── */
 const SIGNER_DEFS = [
@@ -38,6 +38,18 @@ function modpow(base, exp, m) {
 
 /** Modular inverse via Fermat's little theorem (m must be prime). */
 function modinv(a, m) { return modpow(a, m - 2n, m); }
+
+/** Cryptographically secure random scalar in [1, q). */
+function randomScalar() {
+  const buf = new Uint32Array(1);
+  const limit = 0x100000000 - (0x100000000 % Number(q - 1n));
+  let r;
+  do {
+    crypto.getRandomValues(buf);
+    r = buf[0];
+  } while (r >= limit);
+  return BigInt(r % Number(q - 1n)) + 1n;
+}
 
 /**
  * SHA-256 hash of all arguments joined by "|".
@@ -301,7 +313,7 @@ async function initKeys() {
     if (sigR) sigR.textContent = '— (not yet computed)';
     if (sigS) sigS.textContent = '— (not yet computed)';
 
-    log('🔑  Keys initialised. Aggregate key X̃ = 0x' + STATE.X_tilde.toString(16).toUpperCase(), 'info');
+    log(`🔑  Keys initialised (p=${p}, g=${g}, q=${q}). Aggregate key X̃ = 0x` + STATE.X_tilde.toString(16).toUpperCase(), 'info');
     for (let i = 0; i < STATE.signers.length; i++) {
       const s = STATE.signers[i];
       log(`    ${s.name.padEnd(6)}: X = ${fmt(s.X)}  ·  binding coeff a = ${fmt(STATE.coefficients[i])}`, 'info');
@@ -336,9 +348,9 @@ async function round1() {
     log('', 'info');
 
     for (const signer of STATE.signers) {
-      signer.r1 = BigInt(Math.floor(Math.random() * Number(q - 1n))) + 1n;
+      signer.r1 = randomScalar();
       signer.R1 = modpow(g, signer.r1, p);
-      signer.r2 = BigInt(Math.floor(Math.random() * Number(q - 1n))) + 1n;
+      signer.r2 = randomScalar();
       signer.R2 = modpow(g, signer.r2, p);
       signer.s  = null;
       log(`    ${signer.name.padEnd(6)}: R₁ = ${fmt(signer.R1)}   R₂ = ${fmt(signer.R2)}`, 'info');

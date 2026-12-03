@@ -134,9 +134,9 @@ MuSig2 produces a standard Schnorr signature `(R, s)` jointly across n signers. 
 ### Setup Parameters (toy group)
 
 ```
-p = 10007          # Field prime (intentionally tiny for readability)
-q = p - 1 / ...   # Subgroup order
-g = 5              # Generator of the prime-order subgroup
+p = 10007          # Safe prime (2 * 5003 + 1, intentionally tiny for readability)
+q = 5003           # Prime-order subgroup
+g = 25             # Generator of the prime-order subgroup (25^5003 mod 10007 == 1)
 H = SHA-256        # Hash function (models a random oracle)
 ```
 
@@ -217,7 +217,7 @@ g^s = g^( sum(s_i) )
 > **This project is for education only.**
 >
 > - The prime group uses **p = 10007** — a 14-bit number. Real implementations use 256-bit (secp256k1) or larger groups. The toy group can be broken instantly with a laptop.
-> - Nonces are generated with Python's `random` module, which is **not cryptographically secure**. Real implementations require a CSPRNG.
+> - Nonces are generated with Python's `secrets` module (CSPRNG), while the tiny 14-bit group order makes brute-force discrete log trivial.
 > - There are **no constant-time operations**. This code is vulnerable to timing side-channel attacks.
 > - There is **no serialisation hardening**, no input validation beyond basic range checks, and no protection against fault attacks.
 >
